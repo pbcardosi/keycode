@@ -6,7 +6,7 @@ import { applyPatch, genomeHash, loadGenome, PatchError } from "../../evolve/src
 import { decide } from "../../evolve/src/gate.js";
 import { evolve } from "../../evolve/src/loop.js";
 import { parsePatch } from "../../evolve/src/reflector.js";
-import { keycodeRunner } from "../../evolve/src/runner.js";
+import { checkEnv, keycodeRunner } from "../../evolve/src/runner.js";
 import { simulatedMeta, simulatedReflector, simulatedRunner } from "../../evolve/src/simulate.js";
 import { bySplit, loadTasks } from "../../evolve/src/tasks.js";
 import type { Evaluation, Genome, Task } from "../../evolve/src/types.js";
@@ -130,6 +130,17 @@ describe("evolve loop (simulated models)", () => {
       maxTotalUsd: 0.05,
     });
     expect(result.points.length).toBeLessThan(10);
+  });
+});
+
+describe("checkEnv", () => {
+  it("passes only PATH on POSIX and adds what Node needs on Windows", () => {
+    const source = { PATH: "/bin", HOME: "/home/x", SECRET_KEY: "k", SystemRoot: "C:\\Windows", TEMP: "C:\\Temp" };
+    expect(checkEnv(source, "linux")).toEqual({ NODE_ENV: "test", PATH: "/bin" });
+    const windows = checkEnv({ ...source, Path: "C:\\bin", PATH: undefined }, "win32");
+    expect(windows).toMatchObject({ Path: "C:\\bin", SYSTEMROOT: "C:\\Windows", TEMP: "C:\\Temp" });
+    expect(windows.SECRET_KEY).toBeUndefined();
+    expect(windows.HOME).toBeUndefined();
   });
 });
 

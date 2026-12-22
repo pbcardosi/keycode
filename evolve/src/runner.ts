@@ -22,7 +22,34 @@ export interface KeycodeRunnerOptions {
  * The evolved agent may read, search and edit inside its throwaway workspace,
  * and run `node` (for tests). Anything else would prompt, and `dontAsk` denies it.
  */
-export const DEFAULT_ALLOW_RULES = ["Read", "Glob", "Grep", "Edit", "Write", "Bash(node *)", "Bash(ls*)"];
+export const DEFAULT_ALLOW_RULES = [
+  "Read",
+  "Glob",
+  "Grep",
+  "Edit",
+  "Write",
+  "Bash(node *)",
+  "Bash(ls*)",
+  // On Windows the agent may reach for the PowerShell tool instead of Bash.
+  "PowerShell(node *)",
+  "PowerShell(ls*)",
+  "PowerShell(Get-ChildItem*)",
+];
+
+/**
+ * The environment for the check command: as little as possible, plus what
+ * Windows needs for Node to start child processes and find a temp folder.
+ */
+export function checkEnv(source: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): NodeJS.ProcessEnv {
+  const names = ["PATH", ...(platform === "win32" ? ["SYSTEMROOT", "WINDIR", "TEMP", "TMP", "PATHEXT", "COMSPEC", "USERPROFILE"] : [])];
+  const env: NodeJS.ProcessEnv = { NODE_ENV: "test" };
+  for (const name of names) {
+    // process.env is case-insensitive on Windows, but a copied object is not.
+    const key = Object.keys(source).find((candidate) => candidate.toUpperCase() === name && source[candidate] !== undefined);
+    if (key !== undefined && source[key] !== undefined) env[name === "PATH" && platform === "win32" ? "Path" : name] = source[key];
+  }
+  return env;
+}
 
 const STEP_CHARS = 600;
 
@@ -72,7 +99,8 @@ export function runCheck(task: Task, cwd: string): { passed: boolean; output: st
     cwd,
     encoding: "utf8",
     timeout: task.timeoutMs ?? 60_000,
-    env: { PATH: process.env.PATH ?? "", NODE_ENV: "test" },
+    env: checkEnv(),
+    windowsHide: true,
   });
   const output = `${result.stdout ?? ""}${result.stderr ?? ""}${result.error ? String(result.error) : ""}`;
   return { passed: result.status === 0, output: clip(output, 2000) };

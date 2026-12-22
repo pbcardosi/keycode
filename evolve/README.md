@@ -274,7 +274,7 @@ Each run writes to `--out` (default `evolve/runs/<timestamp>`):
   or `.claude/` folder cannot change settings or skills.
 - **Restricted tools.** The agent runs with `permissionMode: dontAsk` and
   these allow rules: `Read`, `Glob`, `Grep`, `Edit`, `Write`, `Bash(node *)`,
-  `Bash(ls*)`. Anything else is denied. KeyCode's sandbox is on, with network
+  `Bash(ls*)`, and the same `node` and listing commands through the PowerShell tool on Windows. Anything else is denied. KeyCode's sandbox is on, with network
   off.
 - **Budget.** `--budget` stops the loop when total spend passes the cap.
   `--task-budget` caps a single agent run.
