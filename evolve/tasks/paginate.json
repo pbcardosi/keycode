@@ -1,0 +1,16 @@
+{
+  "id": "paginate",
+  "split": "test",
+  "tags": [
+    "off-by-one"
+  ],
+  "prompt": "The tests in lib.test.mjs fail. Find and fix the bug in lib.mjs. Do not change the tests.",
+  "files": {
+    "lib.mjs": "// Pages are numbered from 1.\nexport function paginate(items, page, perPage) {\n  const start = page * perPage;\n  return items.slice(start, start + perPage);\n}\n",
+    "lib.test.mjs": "import { test } from \"node:test\";\nimport assert from \"node:assert/strict\";\nimport { paginate } from \"./lib.mjs\";\nconst items = [1,2,3,4,5,6,7];\ntest(\"1-based pages\", () => { assert.deepEqual(paginate(items, 1, 3), [1,2,3]); assert.deepEqual(paginate(items, 3, 3), [7]); });\n"
+  },
+  "check": [
+    "node",
+    "--test"
+  ]
+}

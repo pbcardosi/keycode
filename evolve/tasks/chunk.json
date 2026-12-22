@@ -1,0 +1,16 @@
+{
+  "id": "chunk",
+  "split": "val",
+  "tags": [
+    "off-by-one"
+  ],
+  "prompt": "The tests in lib.test.mjs fail. Find and fix the bug in lib.mjs. Do not change the tests.",
+  "files": {
+    "lib.mjs": "export function chunk(items, size) {\n  const out = [];\n  for (let i = 0; i + size < items.length; i += size) out.push(items.slice(i, i + size));\n  return out;\n}\n",
+    "lib.test.mjs": "import { test } from \"node:test\";\nimport assert from \"node:assert/strict\";\nimport { chunk } from \"./lib.mjs\";\ntest(\"keeps the last partial chunk\", () => { assert.deepEqual(chunk([1,2,3,4,5], 2), [[1,2],[3,4],[5]]); assert.deepEqual(chunk([1,2], 2), [[1,2]]); assert.deepEqual(chunk([], 3), []); });\n"
+  },
+  "check": [
+    "node",
+    "--test"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "id": "map-series",
+  "split": "test",
+  "tags": [
+    "async"
+  ],
+  "prompt": "The tests in lib.test.mjs fail. Find and fix the bug in lib.mjs. Do not change the tests.",
+  "files": {
+    "lib.mjs": "// Runs fn on each item one at a time and returns the results.\nexport async function mapSeries(items, fn) {\n  const out = [];\n  for (const item of items) out.push(fn(item));\n  return out;\n}\n",
+    "lib.test.mjs": "import { test } from \"node:test\";\nimport assert from \"node:assert/strict\";\nimport { mapSeries } from \"./lib.mjs\";\ntest(\"one at a time\", async () => {\n  let running = 0, peak = 0;\n  const fn = async (x) => { running++; peak = Math.max(peak, running); await new Promise((r) => setTimeout(r, 5)); running--; return x * 2; };\n  assert.deepEqual(await mapSeries([1, 2, 3], fn), [2, 4, 6]);\n  assert.equal(peak, 1);\n});\n"
+  },
+  "check": [
+    "node",
+    "--test"
+  ]
+}

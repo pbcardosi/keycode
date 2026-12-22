@@ -1,0 +1,16 @@
+{
+  "id": "split-bill",
+  "split": "test",
+  "tags": [
+    "floating-point"
+  ],
+  "prompt": "The tests in lib.test.mjs fail. Find and fix the bug in lib.mjs. Do not change the tests.",
+  "files": {
+    "lib.mjs": "// Splits a total (in dollars) into n shares that add up to the total exactly, to the cent.\nexport function splitBill(total, n) {\n  const share = Math.round((total / n) * 100) / 100;\n  return Array.from({ length: n }, () => share);\n}\n",
+    "lib.test.mjs": "import { test } from \"node:test\";\nimport assert from \"node:assert/strict\";\nimport { splitBill } from \"./lib.mjs\";\nconst cents = (xs) => xs.reduce((s, x) => s + Math.round(x * 100), 0);\ntest(\"shares sum to the total\", () => {\n  const shares = splitBill(10, 3);\n  assert.equal(cents(shares), 1000);\n  assert.deepEqual(shares, [3.34, 3.33, 3.33]);\n  assert.equal(cents(splitBill(0.05, 2)), 5);\n});\n"
+  },
+  "check": [
+    "node",
+    "--test"
+  ]
+}

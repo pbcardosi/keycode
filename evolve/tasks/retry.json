@@ -1,0 +1,16 @@
+{
+  "id": "retry",
+  "split": "val",
+  "tags": [
+    "async"
+  ],
+  "prompt": "The tests in lib.test.mjs fail. Find and fix the bug in lib.mjs. Do not change the tests.",
+  "files": {
+    "lib.mjs": "export async function retry(fn, attempts) {\n  for (let i = 0; i < attempts; i++) {\n    try {\n      return fn();\n    } catch (error) {\n      if (i === attempts - 1) throw error;\n    }\n  }\n}\n",
+    "lib.test.mjs": "import { test } from \"node:test\";\nimport assert from \"node:assert/strict\";\nimport { retry } from \"./lib.mjs\";\ntest(\"retries rejected promises\", async () => {\n  let calls = 0;\n  const flaky = async () => { calls++; if (calls < 3) throw new Error(\"boom\"); return \"ok\"; };\n  assert.equal(await retry(flaky, 5), \"ok\");\n  assert.equal(calls, 3);\n});\ntest(\"gives up\", async () => { await assert.rejects(retry(async () => { throw new Error(\"no\"); }, 2), /no/); });\n"
+  },
+  "check": [
+    "node",
+    "--test"
+  ]
+}

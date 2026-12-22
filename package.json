@@ -37,6 +37,8 @@
     "extension:smoke": "node scripts/extension-smoke.mjs",
     "browser:smoke": "npm run build && node scripts/browser-smoke.mjs",
     "release:check": "npm run verify && npm run pack:smoke && npm publish --dry-run",
+    "evolve:build": "npm run build && tsc -p evolve/tsconfig.json",
+    "evolve": "node evolve/dist/cli.js",
     "release:checksums": "node scripts/checksums.mjs",
     "prepack": "npm run build",
     "verify": "npm run validate:spec && npm run validate:package && npm run validate:extension && npm run typecheck && npm test"

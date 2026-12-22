@@ -1,0 +1,16 @@
+{
+  "id": "parse-query",
+  "split": "train",
+  "tags": [
+    "parsing"
+  ],
+  "prompt": "The tests in lib.test.mjs fail. Find and fix the bug in lib.mjs. Do not change the tests.",
+  "files": {
+    "lib.mjs": "export function parseQuery(query) {\n  const out = {};\n  for (const pair of query.replace(/^\\?/, \"\").split(\"&\")) {\n    if (!pair) continue;\n    const [key, value = \"\"] = pair.split(\"=\");\n    out[key] = value;\n  }\n  return out;\n}\n",
+    "lib.test.mjs": "import { test } from \"node:test\";\nimport assert from \"node:assert/strict\";\nimport { parseQuery } from \"./lib.mjs\";\ntest(\"decodes\", () => { assert.deepEqual(parseQuery(\"?q=hello%20world&tag=a%2Bb&name=ann+lee\"), { q: \"hello world\", tag: \"a+b\", name: \"ann lee\" }); });\ntest(\"empty\", () => { assert.deepEqual(parseQuery(\"\"), {}); });\n"
+  },
+  "check": [
+    "node",
+    "--test"
+  ]
+}

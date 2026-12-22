@@ -1,0 +1,16 @@
+{
+  "id": "slugify",
+  "split": "train",
+  "tags": [
+    "regex"
+  ],
+  "prompt": "The tests in lib.test.mjs fail. Find and fix the bug in lib.mjs. Do not change the tests.",
+  "files": {
+    "lib.mjs": "export function slugify(title) {\n  return title.trim().toLowerCase().replace(\" \", \"-\");\n}\n",
+    "lib.test.mjs": "import { test } from \"node:test\";\nimport assert from \"node:assert/strict\";\nimport { slugify } from \"./lib.mjs\";\ntest(\"all spaces\", () => { assert.equal(slugify(\"Hello Big  World\"), \"hello-big-world\"); assert.equal(slugify(\"  Trim me \"), \"trim-me\"); });\n"
+  },
+  "check": [
+    "node",
+    "--test"
+  ]
+}

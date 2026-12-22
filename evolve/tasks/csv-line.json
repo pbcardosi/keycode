@@ -1,0 +1,16 @@
+{
+  "id": "csv-line",
+  "split": "val",
+  "tags": [
+    "parsing"
+  ],
+  "prompt": "The tests in lib.test.mjs fail. Find and fix the bug in lib.mjs. Do not change the tests.",
+  "files": {
+    "lib.mjs": "// Splits one CSV line into fields. Fields may be quoted; \"\" inside quotes is a literal quote.\nexport function parseCsvLine(line) {\n  return line.split(\",\");\n}\n",
+    "lib.test.mjs": "import { test } from \"node:test\";\nimport assert from \"node:assert/strict\";\nimport { parseCsvLine } from \"./lib.mjs\";\ntest(\"plain\", () => { assert.deepEqual(parseCsvLine(\"a,b,c\"), [\"a\", \"b\", \"c\"]); });\ntest(\"quoted commas and quotes\", () => { assert.deepEqual(parseCsvLine('1,\"Smith, Jo\",\"say \"\"hi\"\"\"'), [\"1\", \"Smith, Jo\", 'say \"hi\"']); });\ntest(\"empty fields\", () => { assert.deepEqual(parseCsvLine(\"a,,\"), [\"a\", \"\", \"\"]); });\n"
+  },
+  "check": [
+    "node",
+    "--test"
+  ]
+}
