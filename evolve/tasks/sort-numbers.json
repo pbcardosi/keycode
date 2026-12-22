@@ -1,0 +1,16 @@
+{
+  "id": "sort-numbers",
+  "split": "train",
+  "tags": [
+    "sorting"
+  ],
+  "prompt": "The tests in lib.test.mjs fail. Find and fix the bug in lib.mjs. Do not change the tests.",
+  "files": {
+    "lib.mjs": "export function sortNumbers(values) {\n  return [...values].sort();\n}\n",
+    "lib.test.mjs": "import { test } from \"node:test\";\nimport assert from \"node:assert/strict\";\nimport { sortNumbers } from \"./lib.mjs\";\ntest(\"numeric order\", () => { assert.deepEqual(sortNumbers([10, 9, 1, 100, 25]), [1, 9, 10, 25, 100]); });\n"
+  },
+  "check": [
+    "node",
+    "--test"
+  ]
+}

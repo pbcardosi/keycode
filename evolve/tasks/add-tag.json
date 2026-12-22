@@ -1,0 +1,16 @@
+{
+  "id": "add-tag",
+  "split": "test",
+  "tags": [
+    "mutation"
+  ],
+  "prompt": "The tests in lib.test.mjs fail. Find and fix the bug in lib.mjs. Do not change the tests.",
+  "files": {
+    "lib.mjs": "// Returns a copy of the post with the tag added.\nexport function addTag(post, tag) {\n  post.tags.push(tag);\n  return post;\n}\n",
+    "lib.test.mjs": "import { test } from \"node:test\";\nimport assert from \"node:assert/strict\";\nimport { addTag } from \"./lib.mjs\";\ntest(\"returns a new post and keeps the original\", () => {\n  const post = { title: \"a\", tags: [\"x\"] };\n  const next = addTag(post, \"y\");\n  assert.deepEqual(next.tags, [\"x\", \"y\"]);\n  assert.deepEqual(post.tags, [\"x\"]);\n  assert.notEqual(next, post);\n});\n"
+  },
+  "check": [
+    "node",
+    "--test"
+  ]
+}

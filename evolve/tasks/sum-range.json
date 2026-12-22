@@ -1,0 +1,16 @@
+{
+  "id": "sum-range",
+  "split": "train",
+  "tags": [
+    "off-by-one"
+  ],
+  "prompt": "The tests in lib.test.mjs fail. Find and fix the bug in lib.mjs. Do not change the tests.",
+  "files": {
+    "lib.mjs": "export function sumRange(a, b) {\n  // Sum of all integers from a to b, inclusive.\n  let total = 0;\n  for (let i = a; i < b; i++) total += i;\n  return total;\n}\n",
+    "lib.test.mjs": "import { test } from \"node:test\";\nimport assert from \"node:assert/strict\";\nimport { sumRange } from \"./lib.mjs\";\ntest(\"inclusive\", () => { assert.equal(sumRange(1, 4), 10); assert.equal(sumRange(5, 5), 5); });\n"
+  },
+  "check": [
+    "node",
+    "--test"
+  ]
+}

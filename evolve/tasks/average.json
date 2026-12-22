@@ -1,0 +1,16 @@
+{
+  "id": "average",
+  "split": "train",
+  "tags": [
+    "edge-case"
+  ],
+  "prompt": "The tests in lib.test.mjs fail. Find and fix the bug in lib.mjs. Do not change the tests.",
+  "files": {
+    "lib.mjs": "export function average(values) {\n  return values.reduce((a, b) => a + b, 0) / values.length;\n}\n",
+    "lib.test.mjs": "import { test } from \"node:test\";\nimport assert from \"node:assert/strict\";\nimport { average } from \"./lib.mjs\";\ntest(\"mean\", () => { assert.equal(average([2, 4]), 3); });\ntest(\"empty is 0\", () => { assert.equal(average([]), 0); });\n"
+  },
+  "check": [
+    "node",
+    "--test"
+  ]
+}

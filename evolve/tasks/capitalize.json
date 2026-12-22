@@ -1,0 +1,16 @@
+{
+  "id": "capitalize",
+  "split": "test",
+  "tags": [
+    "edge-case"
+  ],
+  "prompt": "The tests in lib.test.mjs fail. Find and fix the bug in lib.mjs. Do not change the tests.",
+  "files": {
+    "lib.mjs": "export function capitalize(word) {\n  return word[0].toUpperCase() + word.slice(1);\n}\n",
+    "lib.test.mjs": "import { test } from \"node:test\";\nimport assert from \"node:assert/strict\";\nimport { capitalize } from \"./lib.mjs\";\ntest(\"word\", () => { assert.equal(capitalize(\"hello\"), \"Hello\"); });\ntest(\"empty\", () => { assert.equal(capitalize(\"\"), \"\"); });\n"
+  },
+  "check": [
+    "node",
+    "--test"
+  ]
+}

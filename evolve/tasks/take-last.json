@@ -1,0 +1,16 @@
+{
+  "id": "take-last",
+  "split": "train",
+  "tags": [
+    "edge-case"
+  ],
+  "prompt": "The tests in lib.test.mjs fail. Find and fix the bug in lib.mjs. Do not change the tests.",
+  "files": {
+    "lib.mjs": "export function takeLast(items, n) {\n  return items.slice(-n);\n}\n",
+    "lib.test.mjs": "import { test } from \"node:test\";\nimport assert from \"node:assert/strict\";\nimport { takeLast } from \"./lib.mjs\";\ntest(\"last n\", () => { assert.deepEqual(takeLast([1,2,3], 2), [2,3]); });\ntest(\"zero returns empty\", () => { assert.deepEqual(takeLast([1,2,3], 0), []); });\n"
+  },
+  "check": [
+    "node",
+    "--test"
+  ]
+}

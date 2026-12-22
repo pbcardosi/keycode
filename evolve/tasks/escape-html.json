@@ -1,0 +1,16 @@
+{
+  "id": "escape-html",
+  "split": "val",
+  "tags": [
+    "regex"
+  ],
+  "prompt": "The tests in lib.test.mjs fail. Find and fix the bug in lib.mjs. Do not change the tests.",
+  "files": {
+    "lib.mjs": "export function escapeHtml(text) {\n  return text.replace(/&/, \"&amp;\").replace(/</, \"&lt;\").replace(/>/, \"&gt;\");\n}\n",
+    "lib.test.mjs": "import { test } from \"node:test\";\nimport assert from \"node:assert/strict\";\nimport { escapeHtml } from \"./lib.mjs\";\ntest(\"escapes every occurrence\", () => { assert.equal(escapeHtml(\"<a> & <b> & c\"), \"&lt;a&gt; &amp; &lt;b&gt; &amp; c\"); });\n"
+  },
+  "check": [
+    "node",
+    "--test"
+  ]
+}

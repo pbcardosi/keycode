@@ -1,0 +1,16 @@
+{
+  "id": "word-count",
+  "split": "train",
+  "tags": [
+    "regex"
+  ],
+  "prompt": "The tests in lib.test.mjs fail. Find and fix the bug in lib.mjs. Do not change the tests.",
+  "files": {
+    "lib.mjs": "export function wordCount(text) {\n  return text.split(\" \").length;\n}\n",
+    "lib.test.mjs": "import { test } from \"node:test\";\nimport assert from \"node:assert/strict\";\nimport { wordCount } from \"./lib.mjs\";\ntest(\"counts words\", () => { assert.equal(wordCount(\"one two  three\"), 3); assert.equal(wordCount(\"  spaced\\tout\\nlines \"), 3); assert.equal(wordCount(\"\"), 0); });\n"
+  },
+  "check": [
+    "node",
+    "--test"
+  ]
+}

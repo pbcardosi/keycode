@@ -1,0 +1,16 @@
+{
+  "id": "sort-by",
+  "split": "val",
+  "tags": [
+    "mutation"
+  ],
+  "prompt": "The tests in lib.test.mjs fail. Find and fix the bug in lib.mjs. Do not change the tests.",
+  "files": {
+    "lib.mjs": "export function sortBy(items, key) {\n  return items.sort((a, b) => (a[key] < b[key] ? -1 : a[key] > b[key] ? 1 : 0));\n}\n",
+    "lib.test.mjs": "import { test } from \"node:test\";\nimport assert from \"node:assert/strict\";\nimport { sortBy } from \"./lib.mjs\";\ntest(\"sorts and leaves the input alone\", () => {\n  const input = [{ n: 3 }, { n: 1 }, { n: 2 }];\n  assert.deepEqual(sortBy(input, \"n\").map((x) => x.n), [1, 2, 3]);\n  assert.deepEqual(input.map((x) => x.n), [3, 1, 2]);\n});\n"
+  },
+  "check": [
+    "node",
+    "--test"
+  ]
+}

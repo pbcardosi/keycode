@@ -1,0 +1,16 @@
+{
+  "id": "fetch-all",
+  "split": "train",
+  "tags": [
+    "async"
+  ],
+  "prompt": "The tests in lib.test.mjs fail. Find and fix the bug in lib.mjs. Do not change the tests.",
+  "files": {
+    "lib.mjs": "export async function loadAll(ids, load) {\n  const results = [];\n  ids.forEach(async (id) => {\n    results.push(await load(id));\n  });\n  return results;\n}\n",
+    "lib.test.mjs": "import { test } from \"node:test\";\nimport assert from \"node:assert/strict\";\nimport { loadAll } from \"./lib.mjs\";\nconst load = (id) => new Promise((r) => setTimeout(() => r(id * 10), 5));\ntest(\"waits for every load, in order\", async () => { assert.deepEqual(await loadAll([1, 2, 3], load), [10, 20, 30]); });\n"
+  },
+  "check": [
+    "node",
+    "--test"
+  ]
+}

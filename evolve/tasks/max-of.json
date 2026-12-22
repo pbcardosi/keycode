@@ -1,0 +1,16 @@
+{
+  "id": "max-of",
+  "split": "val",
+  "tags": [
+    "edge-case"
+  ],
+  "prompt": "The tests in lib.test.mjs fail. Find and fix the bug in lib.mjs. Do not change the tests.",
+  "files": {
+    "lib.mjs": "export function maxOf(values) {\n  let best = 0;\n  for (const v of values) if (v > best) best = v;\n  return best;\n}\n",
+    "lib.test.mjs": "import { test } from \"node:test\";\nimport assert from \"node:assert/strict\";\nimport { maxOf } from \"./lib.mjs\";\ntest(\"positives\", () => { assert.equal(maxOf([1, 9, 3]), 9); });\ntest(\"negatives\", () => { assert.equal(maxOf([-5, -2, -8]), -2); });\ntest(\"empty is undefined\", () => { assert.equal(maxOf([]), undefined); });\n"
+  },
+  "check": [
+    "node",
+    "--test"
+  ]
+}
