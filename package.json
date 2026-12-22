@@ -28,6 +28,7 @@
     "build": "tsc -p tsconfig.json && node scripts/copy-assets.mjs",
     "dev": "npm run build && node dist/cli/index.js",
     "desktop": "cargo run --release --manifest-path desktop/Cargo.toml",
+    "designer": "cargo run --release --manifest-path desktop/Cargo.toml --bin Designer",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "npm run build && vitest run",
     "test:acceptance": "npm run build && vitest run tests/acceptance",

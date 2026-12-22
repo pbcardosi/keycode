@@ -1,11 +1,12 @@
 //! KeyCode's main window.
 
-use crate::chat::{Chat, Item};
+use crate::chat::{Chat, Item, Permission};
 use crate::engine::{Engine, Event};
 use crate::form::{FormWindow, Outcome, STATUS_HEIGHT};
-use crate::layout::{FORM_CAPTION, FORM_SIZE};
+use crate::controls::{self, inside};
+use crate::layout::{CHECK_EVERY, Control, Form, Layout, Live};
 use crate::store;
-use eframe::egui::{self, Button, Color32, Key, KeyboardShortcut, Modifiers, Panel, RichText, ScrollArea, TextEdit, ViewportBuilder, ViewportCommand, ViewportId, vec2};
+use eframe::egui::{self, Button, Color32, Key, KeyboardShortcut, Modifiers, Rect, RichText, ScrollArea, TextEdit, ViewportBuilder, ViewportCommand, ViewportId, vec2};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
@@ -28,6 +29,9 @@ pub struct App {
     apply_provider: bool,
     asking_to_close: bool,
     may_close: bool,
+    pub live: Live,
+    /// Made-up content for the Designer, with no agent behind it.
+    sample: bool,
 }
 
 impl App {
@@ -40,8 +44,29 @@ impl App {
             providers: FormWindow::new(home.clone()), home, recent, folder: None, engine: None,
             chat: Chat::default(), input: String::new(), problem: None, providers_open: false,
             apply_provider: false, asking_to_close: false, may_close: false,
+            live: Live::new(Form::Main), sample: false,
         };
         if let Some(folder) = folder { app.open(folder, ctx); }
+        app
+    }
+
+    /// Made-up content for the Designer. Nothing here starts the agent.
+    pub fn sample(ctx: &egui::Context) -> Self {
+        let mut app = Self::new(PathBuf::from("/nonexistent/keycode-designer"), None, ctx);
+        app.sample = true;
+        app.folder = Some("my-project".into());
+        app.chat = Chat {
+            connected: true, provider: "ollama".into(), model: "qwen3-coder".into(),
+            items: vec![
+                Item::User("Add a greeting script".into()),
+                Item::Assistant("I'll add a small script that prints a greeting.".into()),
+            ],
+            permission: Some(Permission {
+                id: "sample".into(), tool: "Write".into(), reason: "KeyCode asks before it changes files".into(),
+                detail: "+console.log(\"hello\");".into(),
+            }),
+            ..Chat::default()
+        };
         app
     }
 
@@ -110,9 +135,10 @@ impl App {
 
     fn providers_window(&mut self, ctx: &egui::Context) {
         if !self.providers_open { return; }
-        let size = vec2(FORM_SIZE.0 as f32, FORM_SIZE.1 as f32 + STATUS_HEIGHT);
+        let layout = self.providers.live.layout.clone();
+        let size = layout.size() + vec2(0.0, STATUS_HEIGHT);
         // Controls sit at fixed positions, so the window keeps the form's size.
-        let builder = ViewportBuilder::default().with_title(FORM_CAPTION).with_inner_size(size).with_resizable(false);
+        let builder = ViewportBuilder::default().with_title(&layout.caption).with_inner_size(size).with_resizable(false);
         let outcome = ctx.show_viewport_immediate(ViewportId::from_hash_of("providers"), builder, |ui, class| {
             if class == egui::ViewportClass::EmbeddedWindow { ui.set_min_size(size); }
             self.providers.ui(ui)
@@ -139,88 +165,117 @@ impl App {
     }
 
     fn can_send(&self) -> bool {
-        self.engine.is_some() && self.chat.connected && !self.chat.busy
+        (self.sample || self.engine.is_some()) && self.chat.connected && !self.chat.busy
     }
 
-    fn top_bar(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal_wrapped(|ui| {
-            let folder = self.folder.as_deref().map_or("Open folder...".into(), folder_name);
-            let idle = !self.chat.busy;
-            if ui.add_enabled(idle, Button::new(folder)).on_hover_text("Open another project folder").clicked() {
-                self.pick_folder(&ui.ctx().clone());
-            }
-            if self.chat.connected {
-                if ui.add_enabled(idle, Button::new("New chat")).clicked() { self.send(json!({"type": "new"})); }
-                self.session_menu(ui, idle);
-                self.mode_menu(ui, idle);
-            }
-            let label = if self.chat.connected { format!("{} / {}", self.chat.provider, self.chat.model) } else { "Providers".into() };
-            if ui.button(label).on_hover_text("Manage providers").clicked() { self.show_providers(); }
-        });
+    /// Something is waiting for an answer from the user.
+    fn asking(&self) -> bool {
+        !self.chat.trust.is_empty() || self.chat.permission.is_some() || self.chat.question.is_some()
     }
 
-    fn session_menu(&self, ui: &mut egui::Ui, idle: bool) {
+    /// Draws the whole form at `area`. The Designer draws it the same way.
+    pub fn draw(&mut self, ui: &mut egui::Ui, area: Rect, layout: &Layout) {
+        let ask = layout.controls.iter().find(|c| c.name == "fraAsk").filter(|_| self.asking()).map(|c| layout.place(c, area));
+        for c in &layout.controls {
+            let mut rect = layout.place(c, area);
+            // The conversation makes room for a question that would cover it.
+            if c.name == "lstChat" && let Some(ask) = ask.filter(|a| a.intersects(rect) && a.top() > rect.top()) {
+                rect.max.y = ask.top() - 8.0;
+            }
+            self.control(ui, c, rect);
+        }
+    }
+
+    /// The code-behind: one arm per control in layouts/main.json.
+    fn control(&mut self, ui: &mut egui::Ui, c: &Control, rect: Rect) {
+        let (idle, connected) = (!self.chat.busy, self.chat.connected);
+        let button = |ui: &mut egui::Ui, enabled: bool, text: &str| {
+            inside(ui, rect, enabled, |ui| ui.add_sized(rect.size(), Button::new(text).truncate()).clicked())
+        };
+        match c.name.as_str() {
+            "cmdFolder" => {
+                let name = self.folder.as_deref().map_or(c.caption.clone(), folder_name);
+                if button(ui, idle, &name) { self.pick_folder(&ui.ctx().clone()); }
+            }
+            "cmdNew" => if button(ui, idle && connected, &c.caption) { self.send(json!({"type": "new"})); },
+            "cmdProviders" => {
+                let name = if connected { format!("{} / {}", self.chat.provider, self.chat.model) } else { c.caption.clone() };
+                if button(ui, true, &name) { self.show_providers(); }
+            }
+            "cboChats" => self.chat_list(ui, c, rect, idle && connected),
+            "cboMode" => self.mode_list(ui, c, rect, idle && connected),
+            "lstChat" => {
+                controls::sunken(ui, rect);
+                inside(ui, rect.shrink(12.0), true, |ui| self.conversation(ui));
+            }
+            "fraAsk" => if self.asking() {
+                controls::sunken(ui, rect);
+                inside(ui, rect.shrink(12.0), true, |ui| {
+                    ScrollArea::vertical().id_salt("ask").auto_shrink(false).show(ui, |ui| {
+                        ui.spacing_mut().button_padding = vec2(10.0, 6.0);
+                        let room = rect.height() - 24.0;
+                        if !self.chat.trust.is_empty() { self.trust_panel(ui, room) }
+                        else if let Some(p) = self.chat.permission.clone() { self.permission_panel(ui, &p, room) }
+                        else { self.question_panel(ui) }
+                    });
+                });
+            },
+            "txtPrompt" => self.prompt(ui, c, rect),
+            "cmdSend" => if self.chat.busy {
+                if button(ui, true, "Stop") { self.send(json!({"type": "stop"})); }
+            } else {
+                let send = Button::new(RichText::new(&c.caption).color(Color32::WHITE)).fill(ui.visuals().selection.bg_fill);
+                if inside(ui, rect, self.can_send(), |ui| ui.add_sized(rect.size(), send).clicked()) { self.submit(); }
+            },
+            _ => if controls::plain(ui, c, rect) { self.chat.notice(format!("{}_Click has no code yet", c.name)); },
+        }
+    }
+
+    fn chat_list(&self, ui: &mut egui::Ui, c: &Control, rect: Rect, enabled: bool) {
         let name = |s: &crate::chat::Session| if s.name.is_empty() { "Untitled".into() } else { s.name.clone() };
         let current = self.chat.sessions.iter().find(|s| s.id == self.chat.session).map_or("This chat".into(), name);
-        ui.add_enabled_ui(idle, |ui| {
-            let menu = egui::ComboBox::from_id_salt("sessions").width(170.0).truncate().selected_text(&current).show_ui(ui, |ui| {
-                for s in &self.chat.sessions {
-                    if ui.selectable_label(s.id == self.chat.session, name(s)).clicked() {
-                        self.send(json!({"type": "resume", "id": s.id}));
-                    }
+        controls::combo(ui, c, rect, enabled, "Chats", &current, |ui| {
+            for s in &self.chat.sessions {
+                if ui.selectable_label(s.id == self.chat.session, name(s)).clicked() {
+                    self.send(json!({"type": "resume", "id": s.id}));
                 }
-            });
-            menu.response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, format!("Chats: {current}")));
-        });
-    }
-
-    fn mode_menu(&self, ui: &mut egui::Ui, idle: bool) {
-        let shown = MODES.iter().find(|m| m.0 == self.chat.mode).map_or(self.chat.mode.as_str(), |m| m.1);
-        ui.add_enabled_ui(idle, |ui| {
-            let menu = egui::ComboBox::from_id_salt("mode").width(150.0).selected_text(shown).show_ui(ui, |ui| {
-                for (mode, label) in MODES {
-                    if ui.selectable_label(mode == self.chat.mode, label).clicked() {
-                        self.send(json!({"type": "permission_mode", "mode": mode}));
-                    }
-                }
-            });
-            menu.response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, format!("Permissions: {shown}")));
-        });
-    }
-
-    fn composer(&mut self, ui: &mut egui::Ui) {
-        self.trust_panel(ui);
-        self.permission_panel(ui);
-        self.question_panel(ui);
-        ui.horizontal(|ui| {
-            let edit = TextEdit::multiline(&mut self.input).id_salt("prompt").hint_text("Ask KeyCode to do something")
-                .desired_rows(3).margin(egui::Margin::symmetric(10, 8)).desired_width(ui.available_width() - 84.0)
-                .return_key(KeyboardShortcut::new(Modifiers::SHIFT, Key::Enter));
-            let box_ = ui.add(edit);
-            let enter = box_.has_focus() && ui.input(|i| i.key_pressed(Key::Enter) && !i.modifiers.shift);
-            let size = vec2(76.0, 34.0);
-            if self.chat.busy {
-                if ui.add_sized(size, Button::new("Stop")).clicked() { self.send(json!({"type": "stop"})); }
-            } else {
-                let button = Button::new(RichText::new("Send").color(Color32::WHITE)).fill(ui.visuals().selection.bg_fill);
-                let clicked = ui.add_enabled_ui(self.can_send(), |ui| ui.add_sized(size, button).clicked()).inner;
-                if clicked || enter { self.submit(); }
             }
         });
     }
 
-    fn trust_panel(&mut self, ui: &mut egui::Ui) {
-        if self.chat.trust.is_empty() { return; }
+    fn mode_list(&self, ui: &mut egui::Ui, c: &Control, rect: Rect, enabled: bool) {
+        let mode = if self.chat.mode.is_empty() { MODES[0].0 } else { &self.chat.mode };
+        let shown = MODES.iter().find(|m| m.0 == mode).map_or(mode, |m| m.1);
+        controls::combo(ui, c, rect, enabled, "Permissions", shown, |ui| {
+            for (value, label) in MODES {
+                if ui.selectable_label(value == mode, label).clicked() {
+                    self.send(json!({"type": "permission_mode", "mode": value}));
+                }
+            }
+        });
+    }
+
+    fn prompt(&mut self, ui: &mut egui::Ui, c: &Control, rect: Rect) {
+        let entered = inside(ui, rect, self.folder.is_some(), |ui| {
+            ScrollArea::vertical().id_salt("prompt-scroll").show(ui, |ui| {
+                let edit = TextEdit::multiline(&mut self.input).id_salt(&c.name).hint_text(&c.caption)
+                    .desired_rows(1).desired_width(rect.width()).min_size(rect.size()).margin(egui::Margin::symmetric(10, 8))
+                    .return_key(KeyboardShortcut::new(Modifiers::SHIFT, Key::Enter));
+                ui.add(edit).has_focus() && ui.input(|i| i.key_pressed(Key::Enter) && !i.modifiers.shift)
+            }).inner
+        });
+        if entered { self.submit(); }
+    }
+
+    fn trust_panel(&mut self, ui: &mut egui::Ui, room: f32) {
         let mut answer = None;
-        card(ui, |ui| {
-            ui.strong("This folder has its own KeyCode settings. Turn them on only if you trust it.");
-            ScrollArea::vertical().id_salt("trust").max_height(110.0).show(ui, |ui| {
-                for item in &self.chat.trust { ui.monospace(item); }
-            });
-            ui.horizontal(|ui| {
-                if ui.button("Trust this folder").clicked() { answer = Some(true); }
-                if ui.button("Keep them off").clicked() { answer = Some(false); }
-            });
+        ui.strong("This folder has its own KeyCode settings. Turn them on only if you trust it.");
+        ScrollArea::vertical().id_salt("trust").max_height((room - 80.0).max(40.0)).show(ui, |ui| {
+            for item in &self.chat.trust { ui.monospace(item); }
+        });
+        ui.horizontal(|ui| {
+            if ui.button("Trust this folder").clicked() { answer = Some(true); }
+            if ui.button("Keep them off").clicked() { answer = Some(false); }
         });
         if let Some(accept) = answer {
             self.chat.trust.clear();
@@ -228,20 +283,17 @@ impl App {
         }
     }
 
-    fn permission_panel(&mut self, ui: &mut egui::Ui) {
-        let Some(p) = self.chat.permission.clone() else { return };
+    fn permission_panel(&mut self, ui: &mut egui::Ui, p: &Permission, room: f32) {
         let mut choice = None;
-        card(ui, |ui| {
-            ui.strong(format!("Allow {}?", p.tool));
-            if !p.reason.is_empty() { ui.label(&p.reason); }
-            if !p.detail.is_empty() {
-                ScrollArea::both().id_salt(&p.id).max_height(200.0).show(ui, |ui| diff(ui, &p.detail));
+        ui.strong(format!("Allow {}?", p.tool));
+        if !p.reason.is_empty() { ui.label(&p.reason); }
+        if !p.detail.is_empty() {
+            ScrollArea::both().id_salt(&p.id).max_height((room - 100.0).max(40.0)).show(ui, |ui| diff(ui, &p.detail));
+        }
+        ui.horizontal_wrapped(|ui| {
+            for (label, value) in [("Allow once", "allow_once"), ("Allow for this chat", "allow_session"), ("Always allow", "allow_always"), ("Deny", "deny")] {
+                if ui.button(label).clicked() { choice = Some(value); }
             }
-            ui.horizontal_wrapped(|ui| {
-                for (label, value) in [("Allow once", "allow_once"), ("Allow for this chat", "allow_session"), ("Always allow", "allow_always"), ("Deny", "deny")] {
-                    if ui.button(label).clicked() { choice = Some(value); }
-                }
-            });
         });
         if let Some(choice) = choice {
             self.chat.permission = None;
@@ -252,8 +304,8 @@ impl App {
     fn question_panel(&mut self, ui: &mut egui::Ui) {
         let Some((id, questions)) = &mut self.chat.question else { return };
         let mut reply = None;
-        card(ui, |ui| {
-            ScrollArea::vertical().id_salt("question").max_height(280.0).show(ui, |ui| {
+        {
+            {
                 for (i, q) in questions.iter_mut().enumerate() {
                     ui.strong(&q.text);
                     let mut picked = None;
@@ -268,7 +320,7 @@ impl App {
                     if let Some(n) = picked { for (k, o) in q.options.iter_mut().enumerate() { o.2 = k == n; } }
                     ui.add(TextEdit::singleline(&mut q.custom).id_salt(("answer", i)).hint_text("Or type your own answer"));
                 }
-            });
+            }
             let ready = questions.iter().all(|q| q.options.iter().any(|o| o.2) || !q.custom.trim().is_empty());
             ui.horizontal(|ui| {
                 if ui.add_enabled(ready, Button::new("Answer")).clicked() {
@@ -280,7 +332,7 @@ impl App {
                 }
                 if ui.button("Skip").clicked() { reply = Some(json!({"type": "answer", "id": id, "answers": [], "cancelled": true})); }
             });
-        });
+        }
         if let Some(reply) = reply {
             self.chat.question = None;
             self.send(reply);
@@ -291,7 +343,7 @@ impl App {
         if self.folder.is_none() { return self.welcome(ui); }
         ScrollArea::vertical().id_salt(("chat", &self.chat.session)).auto_shrink(false).stick_to_bottom(true).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 10.0;
-            for (i, item) in self.chat.items.iter().enumerate() { draw(ui, i, item); }
+            for (i, item) in self.chat.items.iter().enumerate() { draw_item(ui, i, item); }
             if let Some(problem) = self.problem.clone() {
                 card(ui, |ui| {
                     ui.label(problem);
@@ -355,10 +407,12 @@ impl eframe::App for App {
         self.receive();
         ui.spacing_mut().button_padding = vec2(10.0, 6.0);
         ui.spacing_mut().interact_size.y = 28.0;
-        let frame = egui::Frame::new().fill(ui.visuals().panel_fill).inner_margin(10.0);
-        Panel::top("top").frame(frame).show(ui, |ui| self.top_bar(ui));
-        if self.folder.is_some() { Panel::bottom("composer").frame(frame).show(ui, |ui| self.composer(ui)); }
-        egui::CentralPanel::default().frame(frame.inner_margin(16.0)).show(ui, |ui| self.conversation(ui));
+        self.live.refresh();
+        // Look again even when nothing else happens, so a save in the Designer shows up.
+        if self.live.follows_file() { ui.ctx().request_repaint_after(CHECK_EVERY); }
+        let (area, layout) = (ui.max_rect(), self.live.layout.clone());
+        ui.painter().rect_filled(area, 0.0, ui.visuals().panel_fill);
+        self.draw(ui, area, &layout);
         let ctx = ui.ctx().clone();
         self.providers_window(&ctx);
         self.handle_close(&ctx);
@@ -392,7 +446,7 @@ fn diff(ui: &mut egui::Ui, text: &str) {
     }
 }
 
-fn draw(ui: &mut egui::Ui, i: usize, item: &Item) {
+fn draw_item(ui: &mut egui::Ui, i: usize, item: &Item) {
     match item {
         Item::User(text) => card(ui, |ui| { ui.label(text); }),
         Item::Assistant(text) => {

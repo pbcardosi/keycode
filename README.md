@@ -46,6 +46,18 @@ The window (`desktop/`, Rust) starts the agent (`src/`, TypeScript) hidden in
 the background and talks to it over a token-protected loopback connection. The
 agent stops when the window closes.
 
+### Change how it looks
+
+```bash
+npm run designer
+```
+
+The Designer opens the **Main** and **Providers** forms on a grid. Drag, resize,
+add, or delete controls, then save. A KeyCode window started from the same folder
+picks up the change within a second. Layouts are stored in `desktop/layouts/`.
+A new button does nothing until it gets code: add its name to `control` in
+`desktop/src/app.rs` (Main) or `click` in `desktop/src/form.rs` (Providers).
+
 ---
 
 ## Install the agent on its own

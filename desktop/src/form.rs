@@ -1,6 +1,7 @@
 //! The provider form: the one place to manage KeyCode's providers.
 
-use crate::layout::{CONTROLS, Control, Ctl, FORM_SIZE};
+use crate::controls;
+use crate::layout::{Control, Ctl, Form, Live};
 use crate::provider::{KeySource, Kind, ProviderForm};
 use crate::store;
 use eframe::egui::{self, Align2, Button, Color32, FontId, Rect, RichText, ScrollArea, Stroke, StrokeKind, TextEdit, UiBuilder, ViewportCommand, pos2, vec2};
@@ -16,6 +17,7 @@ pub struct FormWindow {
     pub form: ProviderForm,
     saved: ProviderForm,
     home: PathBuf,
+    pub live: Live,
     /// The provider shown on the right. Not the same as the active one.
     current: usize,
     show_key: bool,
@@ -28,7 +30,7 @@ pub struct FormWindow {
 impl FormWindow {
     pub fn new(home: PathBuf) -> Self {
         let mut window = Self {
-            form: ProviderForm::default(), saved: ProviderForm::default(), home, current: 0,
+            form: ProviderForm::default(), saved: ProviderForm::default(), home, live: Live::new(Form::Providers), current: 0,
             show_key: false, new_model: String::new(), message: String::new(),
             asking_to_close: false, outcome: Outcome::Nothing,
         };
@@ -100,26 +102,15 @@ impl FormWindow {
 
     fn control(&mut self, ui: &mut egui::Ui, c: &Control, rect: Rect) {
         match c.kind {
-            Ctl::Frame => {
-                let v = ui.visuals();
-                let (line, back, text) = (v.widgets.noninteractive.bg_stroke, v.panel_fill, v.strong_text_color());
-                let galley = ui.painter().layout_no_wrap(c.caption.into(), FontId::proportional(13.0), text);
-                let at = pos2(rect.left() + 12.0, rect.top() - galley.size().y / 2.0);
-                ui.painter().rect_stroke(rect, 8.0, line, StrokeKind::Inside);
-                ui.painter().rect_filled(Rect::from_min_size(at, galley.size()).expand2(vec2(5.0, 0.0)), 0.0, back);
-                ui.painter().galley(at, galley, text);
-            }
-            Ctl::Label => {
-                let color = ui.visuals().text_color();
-                ui.painter().text(rect.left_center(), Align2::LEFT_CENTER, c.caption, FontId::proportional(13.0), color);
-            }
+            Ctl::Frame => controls::frame(ui, rect, &c.caption),
+            Ctl::Label => controls::label(ui, rect, &c.caption),
             Ctl::Button => {
                 let button = if c.name == "cmdSave" {
-                    Button::new(RichText::new(c.caption).color(Color32::WHITE)).fill(ui.visuals().selection.bg_fill)
+                    Button::new(RichText::new(&c.caption).color(Color32::WHITE)).fill(ui.visuals().selection.bg_fill)
                 } else {
-                    Button::new(c.caption)
+                    Button::new(&c.caption)
                 };
-                if ui.put(rect, button).clicked() { self.click(c.name); }
+                if ui.put(rect, button).clicked() { self.click(&c.name); }
             }
             Ctl::TextBox => self.text_box(ui, c, rect),
             Ctl::ComboBox => self.combo_box(ui, c, rect),
@@ -130,7 +121,7 @@ impl FormWindow {
 
     fn text_box(&mut self, ui: &mut egui::Ui, c: &Control, rect: Rect) {
         let edit = |text: &mut String, hint: &str, hide: bool, ui: &mut egui::Ui| {
-            ui.put(rect, TextEdit::singleline(text).id_salt(c.name).hint_text(hint).password(hide)
+            ui.put(rect, TextEdit::singleline(text).id_salt(&c.name).hint_text(hint).password(hide)
                 .align(Align2::LEFT_CENTER))
         };
         if c.name == "txtModel" {
@@ -140,7 +131,7 @@ impl FormWindow {
         }
         let show = self.show_key;
         let Some(p) = self.form.providers.get_mut(self.current) else { return };
-        let changed = match c.name {
+        let changed = match c.name.as_str() {
             "txtId" => ui.add_enabled_ui(p.preset().is_none(), |ui| edit(&mut p.id, "name", false, ui).changed()).inner,
             "txtKey" => {
                 let (hint, open) = match &p.key_source {
@@ -161,7 +152,7 @@ impl FormWindow {
                 if changed { p.base_url = (!url.is_empty()).then_some(url); }
                 changed
             }
-            _ => { edit(&mut String::new(), c.name, false, ui); false }
+            _ => { edit(&mut String::new(), &c.name, false, ui); false }
         };
         if changed { self.form.dirty = true; self.message.clear(); }
     }
@@ -173,7 +164,7 @@ impl FormWindow {
         ui.scope_builder(UiBuilder::new().max_rect(rect), |ui| {
             if p.preset().is_some() { ui.disable(); }
             ui.spacing_mut().interact_size.y = rect.height();
-            let combo = egui::ComboBox::from_id_salt(c.name).width(rect.width()).truncate().selected_text(shown)
+            let combo = egui::ComboBox::from_id_salt(&c.name).width(rect.width()).truncate().selected_text(shown)
                 .show_ui(ui, |ui| for k in Kind::ALL { ui.selectable_value(&mut kind, k, k.label()); });
             // Read out by screen readers; the caption beside it only says "Name".
             combo.response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, format!("Provider kind {shown}")));
@@ -185,10 +176,10 @@ impl FormWindow {
         // KeyCode works out "local" from the endpoint, so this one only reports it.
         let mut local = self.form.providers.get(self.current).is_some_and(|p| p.is_local());
         let builder = UiBuilder::new().max_rect(rect).layout(egui::Layout::left_to_right(egui::Align::Center));
-        ui.scope_builder(builder, |ui| match c.name {
-            "chkShow" => { ui.checkbox(&mut self.show_key, c.caption); }
-            "chkLocal" => { ui.add_enabled(false, egui::Checkbox::new(&mut local, c.caption)); }
-            _ => { ui.checkbox(&mut false, c.caption); }
+        ui.scope_builder(builder, |ui| match c.name.as_str() {
+            "chkShow" => { ui.checkbox(&mut self.show_key, &c.caption); }
+            "chkLocal" => { ui.add_enabled(false, egui::Checkbox::new(&mut local, &c.caption)); }
+            _ => { ui.checkbox(&mut false, &c.caption); }
         });
     }
 
@@ -196,7 +187,7 @@ impl FormWindow {
         let v = ui.visuals();
         let (fill, line) = (v.extreme_bg_color, v.widgets.noninteractive.bg_stroke);
         ui.painter().rect(rect, 5.0, fill, line, StrokeKind::Inside);
-        let rows: Vec<(String, bool)> = match c.name {
+        let rows: Vec<(String, bool)> = match c.name.as_str() {
             "lstProviders" => self.form.providers.iter().enumerate().map(|(i, p)| {
                 let status = if p.is_local() { "local" } else if p.has_key() { "key set" } else { "key missing" };
                 (format!("    {}\n      {status}", p.id), i == self.current)
@@ -208,7 +199,7 @@ impl FormWindow {
         };
         let mut picked = None;
         ui.scope_builder(UiBuilder::new().max_rect(rect.shrink(4.0)), |ui| {
-            ScrollArea::vertical().id_salt(c.name).auto_shrink(false).show(ui, |ui| {
+            ScrollArea::vertical().id_salt(&c.name).auto_shrink(false).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 2.0;
                 if c.name == "lstProblems" {
                     let problems = self.form.validate();
@@ -234,7 +225,7 @@ impl FormWindow {
                 });
             });
         });
-        match (c.name, picked) {
+        match (c.name.as_str(), picked) {
             ("lstProviders", Some(i)) => { self.current = i; self.message.clear(); }
             ("lstModels", Some(i)) => {
                 let p = &mut self.form.providers[self.current];
@@ -279,11 +270,11 @@ impl FormWindow {
     pub fn ui(&mut self, ui: &mut egui::Ui) -> Outcome {
         let origin = ui.max_rect().min;
         ui.painter().rect_filled(ui.max_rect(), 0.0, ui.visuals().panel_fill);
-        for c in CONTROLS {
-            let at = origin + vec2(c.left as f32, c.top as f32);
-            self.control(ui, c, Rect::from_min_size(at, vec2(c.width as f32, c.height as f32)));
-        }
-        let (w, h) = (FORM_SIZE.0 as f32, FORM_SIZE.1 as f32);
+        self.live.refresh();
+        let layout = self.live.layout.clone();
+        let (w, h) = (layout.width as f32, layout.height as f32);
+        let area = Rect::from_min_size(origin, vec2(w, h));
+        for c in &layout.controls { self.control(ui, c, layout.place(c, area)); }
         let bar = Rect::from_min_size(origin + vec2(0.0, h), vec2(w, STATUS_HEIGHT));
         let v = ui.visuals();
         let (line, text): (Stroke, Color32) = (v.widgets.noninteractive.bg_stroke, v.text_color());

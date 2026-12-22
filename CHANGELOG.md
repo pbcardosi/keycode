@@ -10,6 +10,7 @@ semantic versioning.
 
 - KeyCode is a desktop app: a native window (`desktop/`) with chat, approvals,
   sessions, and a **Providers** form. Run it with `npm run desktop`.
+- A form designer for the desktop window's forms: `npm run designer`.
 - `keycode remote --exit-with-stdin` stops the agent when its parent goes away.
 - Artifacts panel gains an **Add artifact** form (name plus HTML), deletion for
   stored artifacts, and an automatic, removable example artifact when the panel

@@ -1,0 +1,16 @@
+{
+  "caption": "KeyCode",
+  "width": 960,
+  "height": 704,
+  "controls": [
+    {"name": "cmdFolder", "kind": "Button", "caption": "Open folder...", "left": 16, "top": 16, "width": 144, "height": 32},
+    {"name": "cmdNew", "kind": "Button", "caption": "New chat", "left": 168, "top": 16, "width": 88, "height": 32},
+    {"name": "cboChats", "kind": "ComboBox", "caption": "", "left": 264, "top": 16, "width": 192, "height": 32},
+    {"name": "cboMode", "kind": "ComboBox", "caption": "", "left": 464, "top": 16, "width": 176, "height": 32},
+    {"name": "cmdProviders", "kind": "Button", "caption": "Providers", "left": 648, "top": 16, "width": 296, "height": 32, "anchor": "LTR"},
+    {"name": "lstChat", "kind": "ListBox", "caption": "", "left": 16, "top": 64, "width": 928, "height": 536, "anchor": "LTRB"},
+    {"name": "fraAsk", "kind": "Frame", "caption": "", "left": 16, "top": 408, "width": 928, "height": 192, "anchor": "LRB"},
+    {"name": "txtPrompt", "kind": "TextBox", "caption": "Ask KeyCode to do something", "left": 16, "top": 608, "width": 832, "height": 80, "anchor": "LRB"},
+    {"name": "cmdSend", "kind": "Button", "caption": "Send", "left": 856, "top": 648, "width": 88, "height": 40, "anchor": "RB"}
+  ]
+}

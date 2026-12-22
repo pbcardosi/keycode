@@ -5,10 +5,15 @@ edition = "2024"
 rust-version = "1.95"
 license = "Apache-2.0"
 publish = false
+default-run = "KeyCode"
 
 [[bin]]
 name = "KeyCode"
 path = "src/main.rs"
+
+[[bin]]
+name = "Designer"
+path = "src/bin/designer.rs"
 
 [dependencies]
 dirs = "7"

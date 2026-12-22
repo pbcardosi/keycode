@@ -1,0 +1,33 @@
+{
+  "caption": "Providers",
+  "width": 672,
+  "height": 464,
+  "controls": [
+    {"name": "fraProviders", "kind": "Frame", "caption": "Providers", "left": 8, "top": 16, "width": 216, "height": 296},
+    {"name": "fraDetail", "kind": "Frame", "caption": "Selected provider", "left": 240, "top": 16, "width": 424, "height": 296},
+    {"name": "lstProviders", "kind": "ListBox", "caption": "", "left": 16, "top": 32, "width": 200, "height": 200},
+    {"name": "cmdUse", "kind": "Button", "caption": "Use this provider", "left": 16, "top": 240, "width": 200, "height": 28},
+    {"name": "cmdAdd", "kind": "Button", "caption": "Add", "left": 16, "top": 276, "width": 96, "height": 28},
+    {"name": "cmdRemove", "kind": "Button", "caption": "Remove", "left": 120, "top": 276, "width": 96, "height": 28},
+    {"name": "lblId", "kind": "Label", "caption": "Name", "left": 256, "top": 32, "width": 72, "height": 24},
+    {"name": "txtId", "kind": "TextBox", "caption": "", "left": 336, "top": 32, "width": 136, "height": 24},
+    {"name": "cboKind", "kind": "ComboBox", "caption": "", "left": 480, "top": 32, "width": 176, "height": 24},
+    {"name": "lblKey", "kind": "Label", "caption": "API key", "left": 256, "top": 64, "width": 72, "height": 24},
+    {"name": "txtKey", "kind": "TextBox", "caption": "", "left": 336, "top": 64, "width": 240, "height": 24},
+    {"name": "chkShow", "kind": "CheckBox", "caption": "Show", "left": 592, "top": 64, "width": 64, "height": 24},
+    {"name": "lblUrl", "kind": "Label", "caption": "Endpoint", "left": 256, "top": 96, "width": 72, "height": 24},
+    {"name": "txtUrl", "kind": "TextBox", "caption": "", "left": 336, "top": 96, "width": 320, "height": 24},
+    {"name": "chkLocal", "kind": "CheckBox", "caption": "Runs locally (no key needed)", "left": 336, "top": 128, "width": 320, "height": 24},
+    {"name": "lblModels", "kind": "Label", "caption": "Models", "left": 256, "top": 160, "width": 72, "height": 24},
+    {"name": "lstModels", "kind": "ListBox", "caption": "", "left": 336, "top": 160, "width": 224, "height": 104},
+    {"name": "cmdPrev", "kind": "Button", "caption": "Previous", "left": 568, "top": 160, "width": 88, "height": 28},
+    {"name": "cmdNext", "kind": "Button", "caption": "Next", "left": 568, "top": 196, "width": 88, "height": 28},
+    {"name": "cmdDelModel", "kind": "Button", "caption": "Remove", "left": 568, "top": 232, "width": 88, "height": 28},
+    {"name": "txtModel", "kind": "TextBox", "caption": "", "left": 336, "top": 276, "width": 224, "height": 24},
+    {"name": "cmdAddModel", "kind": "Button", "caption": "Add model", "left": 568, "top": 274, "width": 88, "height": 28},
+    {"name": "fraCheck", "kind": "Frame", "caption": "Ready to run?", "left": 8, "top": 328, "width": 656, "height": 88},
+    {"name": "lstProblems", "kind": "ListBox", "caption": "", "left": 16, "top": 344, "width": 640, "height": 64},
+    {"name": "cmdSave", "kind": "Button", "caption": "Save", "left": 464, "top": 424, "width": 96, "height": 32},
+    {"name": "cmdRevert", "kind": "Button", "caption": "Revert", "left": 568, "top": 424, "width": 96, "height": 32}
+  ]
+}

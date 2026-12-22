@@ -139,7 +139,7 @@ fn locate() -> Result<(PathBuf, PathBuf), String> {
     let node = if bundled.is_file() { bundled } else { "node".into() };
     let packaged = dir.join("app/node_modules/keycode-ai/dist/cli/index.js");
     let script = if packaged.is_file() { Some(packaged) } else {
-        dir.ancestors().find(|d| d.join("desktop/Cargo.toml").is_file()).map(|d| d.join("dist/cli/index.js"))
+        crate::layout::repository().map(|d| d.join("dist/cli/index.js"))
     };
     match script {
         Some(s) if s.is_file() => Ok((node, s)),
