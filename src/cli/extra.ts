@@ -1,6 +1,6 @@
 import { Command } from "commander";
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { stdout } from "node:process";
@@ -9,14 +9,7 @@ import type { ToolContext } from "../contracts/tool.js";
 import { createAgentSetup, type AgentSetupOptions } from "../app/factory.js";
 import { trustWorkspace, untrustWorkspace } from "../app/trust.js";
 import { PRESETS } from "../providers/presets.js";
-import {
-  credentialStatus,
-  removeStoredCredential,
-  setStoredCredential,
-} from "../providers/credentials.js";
-import { canonicalProviderId } from "../providers/registry.js";
-import { ProviderConfigSchema } from "../storage/schema.js";
-import { atomicWrite } from "../util/fsx.js";
+import { credentialStatus } from "../providers/credentials.js";
 import { fingerprint } from "../util/ids.js";
 import { keycodeHome, projectDir } from "../util/paths.js";
 import { silentLogger } from "../util/logger.js";
@@ -125,10 +118,16 @@ function toolContext(home: string, cwd: string): ToolContext {
   };
 }
 
-function keepAlive(close: () => Promise<void>): void {
+function keepAlive(close: () => Promise<void>, exitWithStdin = false): void {
   const shutdown = (): void => {
     void close().finally(() => process.exit(0));
   };
+  if (exitWithStdin) {
+    // The desktop window holds this pipe open; it closes even if the window crashes.
+    process.stdin.on("end", shutdown);
+    process.stdin.on("error", shutdown);
+    process.stdin.resume();
+  }
   process.on("SIGINT", shutdown);
   process.on("SIGTERM", shutdown);
 }
@@ -419,6 +418,7 @@ export function registerExtraCommands(program: Command): void {
     .option("--provider <id>", "provider id")
     .option("--model <id>", "model id")
     .option("--permission-mode <mode>", "permission mode", "manual")
+    .option("--exit-with-stdin", "stop when standard input closes")
     .action(async (...args: unknown[]) => {
       const cmd = args[args.length - 1] as Command;
       const options = opts(cmd);
@@ -496,10 +496,10 @@ export function registerExtraCommands(program: Command): void {
           return {
             id,
             name: preset?.displayName ?? config?.displayName ?? id,
-            models: preset?.models ?? config?.models ?? (id === currentProvider && currentModel ? [currentModel] : []),
+            models: config?.models ?? preset?.models ?? (id === currentProvider && currentModel ? [currentModel] : []),
             defaultModel:
-              preset?.defaultModel ??
               config?.defaultModel ??
+              preset?.defaultModel ??
               (id === currentProvider ? (currentModel ?? "") : ""),
             free: preset?.free ?? config?.free ?? true,
             local: preset?.local ?? config?.local ?? id === "fake",
@@ -539,129 +539,6 @@ export function registerExtraCommands(program: Command): void {
             current: provider.id === setup.providerId,
           };
         });
-      };
-
-      const providerStatusesAfterKey = (
-        provider: string,
-        key: string,
-      ): RemoteProviderStatus[] => {
-        const id = canonicalProviderId(provider);
-        if (!providerCatalog().some((entry) => entry.id === id)) {
-          throw new KeycodeError("PROVIDER_NOT_FOUND", `Unknown provider "${id}"`);
-        }
-        const value = key.trim();
-        if (value.length === 0) {
-          throw new KeycodeError("CONFIG_INVALID", "API key is empty");
-        }
-        setStoredCredential(setup.home, id, value);
-        return providerStatuses();
-      };
-
-      const providerStatusesAfterRemove = (provider: string): RemoteProviderStatus[] => {
-        removeStoredCredential(setup.home, canonicalProviderId(provider));
-        return providerStatuses();
-      };
-
-      const addProviderConfig = (
-        provider: string,
-        config: Record<string, unknown>,
-        key?: string | undefined,
-      ): RemoteProviderStatus[] => {
-        const id = canonicalProviderId(provider);
-        if (!/^[a-z0-9][a-z0-9-_]*$/.test(id)) {
-          throw new KeycodeError(
-            "CONFIG_INVALID",
-            "Provider id must start with a letter or digit and contain only letters, digits, dashes, or underscores.",
-          );
-        }
-        if (PRESETS[id] !== undefined || setup.settings.providers?.[id] !== undefined) {
-          throw new KeycodeError("CONFIG_INVALID", `Provider "${id}" already exists.`);
-        }
-        const parsed = ProviderConfigSchema.parse(config);
-        if (parsed.kind === "fake") {
-          throw new KeycodeError("CONFIG_INVALID", "The fake provider cannot be added from the UI.");
-        }
-        const kind: "openai-compatible" | "anthropic" =
-          parsed.kind === "anthropic" ? "anthropic" : "openai-compatible";
-        const baseUrl = typeof parsed.baseUrl === "string" ? parsed.baseUrl.trim() : "";
-        if (baseUrl.length === 0) {
-          throw new KeycodeError("CONFIG_INVALID", "Base URL is required.");
-        }
-        let url: URL;
-        try {
-          url = new URL(baseUrl);
-        } catch {
-          throw new KeycodeError("CONFIG_INVALID", "Base URL must be a valid URL.");
-        }
-        if (url.protocol !== "http:" && url.protocol !== "https:") {
-          throw new KeycodeError("CONFIG_INVALID", "Base URL must use http or https.");
-        }
-        const models = [
-          ...new Set(
-            (parsed.models ?? [])
-              .map((model) => model.trim())
-              .filter((model) => model.length > 0),
-          ),
-        ];
-        if (models.length === 0) {
-          throw new KeycodeError("CONFIG_INVALID", "At least one model is required.");
-        }
-        const requestedDefault =
-          typeof parsed.defaultModel === "string" ? parsed.defaultModel.trim() : "";
-        const defaultModel = requestedDefault.length > 0 ? requestedDefault : models[0] ?? "";
-        if (!models.includes(defaultModel)) models.unshift(defaultModel);
-        const nextConfig = {
-          kind,
-          displayName:
-            typeof parsed.displayName === "string" && parsed.displayName.trim().length > 0
-              ? parsed.displayName.trim()
-              : id,
-          baseUrl,
-          apiKeyEnv: parsed.apiKeyEnv ?? null,
-          models,
-          defaultModel,
-          ...(parsed.contextWindow === undefined ? {} : { contextWindow: parsed.contextWindow }),
-          ...(parsed.maxOutputTokens === undefined
-            ? {}
-            : { maxOutputTokens: parsed.maxOutputTokens }),
-          free: parsed.free ?? true,
-          local: parsed.local ?? false,
-          ...(parsed.capabilities === undefined ? {} : { capabilities: parsed.capabilities }),
-        };
-        const settingsPath = join(setup.home, "settings.json");
-        let raw: Record<string, unknown> = {};
-        if (existsSync(settingsPath)) {
-          try {
-            raw = JSON.parse(readFileSync(settingsPath, "utf8").replace(/^\uFEFF/, "")) as Record<
-              string,
-              unknown
-            >;
-          } catch {
-            throw new KeycodeError("CONFIG_INVALID", "settings.json is not valid JSON.");
-          }
-        }
-        const existingProviders =
-          raw.providers !== null &&
-          typeof raw.providers === "object" &&
-          !Array.isArray(raw.providers)
-            ? (raw.providers as Record<string, unknown>)
-            : {};
-        atomicWrite(
-          settingsPath,
-          `${JSON.stringify(
-            { ...raw, providers: { ...existingProviders, [id]: nextConfig } },
-            null,
-            2,
-          )}\n`,
-        );
-        setup.settings.providers = {
-          ...(setup.settings.providers ?? {}),
-          [id]: nextConfig,
-        };
-        if (key !== undefined && key.trim().length > 0) {
-          setStoredCredential(setup.home, id, key.trim());
-        }
-        return providerStatuses();
       };
 
       const remotePermission = (): {
@@ -770,9 +647,6 @@ export function registerExtraCommands(program: Command): void {
           },
           catalog: () => providerCatalog(),
           providerStatuses: () => providerStatuses(),
-          setProviderKey: (provider, key) => providerStatusesAfterKey(provider, key),
-          removeProviderKey: (provider) => providerStatusesAfterRemove(provider),
-          addProvider: (provider, config, key) => addProviderConfig(provider, config, key),
           setModel: async (provider, model) => {
             const sessionId = setup.sessionId;
             setup.store.setModel(sessionId, provider, model);
@@ -861,7 +735,7 @@ export function registerExtraCommands(program: Command): void {
         await setup.browser?.stop();
         await Promise.all(setup.mcpClients.map((client) => client.close()));
         await server.close();
-      });
+      }, options.exitWithStdin === true);
     });
 
   program

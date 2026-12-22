@@ -8,7 +8,6 @@ const settingsButton = $("settings-button");
 const settingsModal = $("settings-modal");
 const settingsClose = $("settings-close");
 const settingsModel = $("settings-model");
-const settingsManageProviders = $("settings-manage-providers");
 const settingsPermission = $("settings-permission");
 const settingsPermissionHint = $("settings-permission-hint");
 const settingsError = $("settings-error");
@@ -50,37 +49,6 @@ const sessionModal = $("session-modal");
 const sessionList = $("session-list");
 const sessionsButton = $("sessions-button");
 const newSessionButton = $("new-session");
-const providerModal = $("provider-modal");
-const providerList = $("provider-list");
-const providerName = $("provider-name");
-const providerIdLabel = $("provider-id");
-const providerBadge = $("provider-badge");
-const providerStatus = $("provider-status");
-const providerModel = $("provider-model");
-const providerModelHint = $("provider-model-hint");
-const providerKey = $("provider-key");
-const providerKeyHint = $("provider-key-hint");
-const providerKeySave = $("provider-key-save");
-const providerKeyRemove = $("provider-key-remove");
-const providerError = $("provider-error");
-const providerRefresh = $("provider-refresh");
-const providerSwitch = $("provider-switch");
-const providerAdd = $("provider-add");
-const providerAddModal = $("provider-add-modal");
-const providerAddForm = $("provider-add-form");
-const providerAddCancel = $("provider-add-cancel");
-const providerAddId = $("provider-add-id");
-const providerAddName = $("provider-add-name");
-const providerAddKind = $("provider-add-kind");
-const providerAddUrl = $("provider-add-url");
-const providerAddModels = $("provider-add-models");
-const providerAddDefault = $("provider-add-default");
-const providerAddEnv = $("provider-add-env");
-const providerAddKey = $("provider-add-key");
-const providerAddLocal = $("provider-add-local");
-const providerAddFree = $("provider-add-free");
-const providerAddError = $("provider-add-error");
-$("provider-close").addEventListener("click", closeProviders);
 const sessionFormModal = $("session-form-modal");
 const sessionForm = $("session-form");
 const sessionFormTitle = $("session-form-title");
@@ -97,9 +65,6 @@ let currentSessionId = "";
 let currentProvider = "";
 let currentModel = "";
 let providerStatuses = [];
-let selectedProviderId = "";
-let providerKeyRequest = false;
-let pendingProviderAdd = "";
 let currentPermissionMode = "";
 let sessions = [];
 let pendingSessionAction = null;
@@ -260,13 +225,30 @@ function showSettingsError(message) {
   settingsError.hidden = false;
 }
 
+// Only providers that are ready to use. The KeyCode window manages the rest.
+function renderModels() {
+  settingsModel.textContent = "";
+  for (const provider of providerStatuses) {
+    const current = provider.id === currentProvider;
+    if (!current && provider.local !== true && provider.configured !== true) continue;
+    const group = document.createElement("optgroup");
+    group.label = provider.name;
+    const models = new Set([...(provider.models ?? []), provider.defaultModel, current ? currentModel : ""]);
+    for (const model of models) {
+      if (!model) continue;
+      const option = element("option", "", model);
+      option.value = JSON.stringify([provider.id, model]);
+      option.selected = current && model === currentModel;
+      group.appendChild(option);
+    }
+    settingsModel.appendChild(group);
+  }
+  settingsModel.disabled = busy || settingsModel.options.length === 0;
+}
+
 function renderSettings() {
   if (settingsModal === null) return;
-  const model =
-    currentProvider.length > 0 || currentModel.length > 0
-      ? `${currentProvider || "-"} · ${currentModel || "-"}`
-      : "-";
-  settingsModel.textContent = model;
+  renderModels();
   const mode = currentPermissionMode.length > 0 ? currentPermissionMode : "manual";
   settingsPermission.value = mode;
   settingsPermissionHint.textContent = permissionHint(mode);
@@ -276,6 +258,7 @@ function renderSettings() {
 
 function openSettings() {
   settingsModal.hidden = false;
+  send({ type: "providers" });
   hideSettingsError();
   renderSettings();
   settingsClose.focus();
@@ -291,9 +274,11 @@ settingsClose.addEventListener("click", closeSettings);
 settingsModal.addEventListener("click", (event) => {
   if (event.target === settingsModal) closeSettings();
 });
-settingsManageProviders.addEventListener("click", () => {
-  closeSettings();
-  openProviders();
+settingsModel.addEventListener("change", () => {
+  const [provider, model] = JSON.parse(settingsModel.value);
+  hideSettingsError();
+  setStatus("switching", "busy");
+  send({ type: "model", provider, model });
 });
 settingsPermission.addEventListener("change", () => {
   const mode = settingsPermission.value;
@@ -710,355 +695,6 @@ function renderSessionList() {
   }
 }
 
-function providerFlag(label, tone = "") {
-  return element("span", `provider-flag ${tone}`.trim(), label);
-}
-
-function selectedProvider() {
-  return providerStatuses.find((provider) => provider.id === selectedProviderId) ?? null;
-}
-
-function providerSource(provider) {
-  switch (provider.source) {
-    case "env":
-      return `Key from ${provider.apiKeyEnv ?? "the environment"}.`;
-    case "keychain":
-      return provider.fingerprint
-        ? `Saved key. Fingerprint ${provider.fingerprint}.`
-        : "Saved key.";
-    case "config":
-      return "Key from settings.";
-    case "helper":
-      return "Key from apiKeyHelper.";
-    default:
-      return provider.local === true
-        ? "Local provider. No API key required."
-        : "No key configured.";
-  }
-}
-
-function providerFlags(provider) {
-  const flags = [];
-  if (provider.current) flags.push(providerFlag("Current", "current"));
-  if (provider.local) flags.push(providerFlag("Local", "ok"));
-  else if (provider.configured) {
-    const source =
-      provider.source === "env"
-        ? "Env key"
-        : provider.source === "keychain"
-          ? "Key saved"
-          : provider.source === "config"
-            ? "Settings"
-            : provider.source === "helper"
-              ? "Helper"
-              : "Ready";
-    flags.push(providerFlag(source, "ok"));
-  } else {
-    flags.push(providerFlag("Needs key", "warn"));
-  }
-  return flags;
-}
-
-function updateProviderDetail() {
-  const provider = selectedProvider();
-  if (provider === null) {
-    providerName.textContent = "No providers";
-    providerIdLabel.textContent = "";
-    providerBadge.className = "provider-flag";
-    providerBadge.textContent = "";
-    providerStatus.textContent = "Connect to a session to load providers.";
-    providerModel.value = "";
-    providerModel.disabled = true;
-    providerKey.disabled = true;
-    providerKeySave.disabled = true;
-    providerKeyRemove.disabled = true;
-    providerSwitch.disabled = true;
-    return;
-  }
-
-  providerName.textContent = provider.name;
-  providerIdLabel.textContent = provider.id;
-  const badgeTone = provider.current ? "current" : provider.configured ? "ok" : "warn";
-  providerBadge.className = `provider-flag ${badgeTone}`;
-  providerBadge.textContent = provider.current
-    ? "Current"
-    : provider.local
-      ? "Local"
-      : provider.configured
-        ? "Ready"
-        : "Needs key";
-  providerStatus.textContent = providerSource(provider);
-
-  const previousModel = providerModel.value;
-  const models = [
-    ...new Set(
-      [
-        ...(provider.models ?? []),
-        provider.defaultModel,
-        provider.current ? currentModel : "",
-      ].filter((model) => typeof model === "string" && model.length > 0),
-    ),
-  ];
-  providerModel.textContent = "";
-  for (const model of models) {
-    const option = document.createElement("option");
-    option.value = model;
-    option.textContent = model;
-    providerModel.appendChild(option);
-  }
-  if (models.length === 0) {
-    const option = document.createElement("option");
-    option.value = "";
-    option.textContent = "No models reported";
-    providerModel.appendChild(option);
-  }
-  const desiredModel =
-    providerModel.dataset.provider === provider.id && models.includes(previousModel)
-      ? previousModel
-      : provider.current && currentModel.length > 0
-        ? currentModel
-        : provider.defaultModel || models[0] || "";
-  providerModel.value = models.includes(desiredModel) ? desiredModel : (models[0] ?? "");
-  providerModel.dataset.provider = provider.id;
-  providerModel.disabled = models.length === 0;
-  providerModelHint.textContent =
-    models.length === 0
-      ? "No models reported. Add models in settings."
-      : "Switching keeps this session and its history.";
-  providerSwitch.disabled = models.length === 0;
-
-  const local = provider.local === true;
-  const locked = provider.source === "env" || provider.source === "config";
-  providerKey.disabled = local || locked || providerKeyRequest;
-  providerKey.value = "";
-  providerKey.placeholder = local
-    ? "No key required"
-    : locked
-      ? "Managed outside KeyCode"
-      : provider.source === "keychain"
-        ? "Paste a replacement key"
-        : "Paste a new key";
-  providerKeySave.disabled = local || locked || providerKeyRequest;
-  providerKeyRemove.disabled =
-    local || provider.source !== "keychain" || providerKeyRequest;
-
-  if (local) {
-    providerKeyHint.textContent = "This provider runs locally. No API key is required.";
-  } else if (provider.source === "env") {
-    providerKeyHint.textContent = `This key comes from ${provider.apiKeyEnv ?? "the environment"}. Change the environment variable to replace it.`;
-  } else if (provider.source === "config") {
-    providerKeyHint.textContent =
-      "This key comes from settings. Edit the settings file to change it.";
-  } else if (provider.source === "helper") {
-    providerKeyHint.textContent =
-      "This key comes from apiKeyHelper. A saved key takes precedence.";
-  } else if (provider.source === "keychain") {
-    providerKeyHint.textContent =
-      "Saving a new key replaces the stored key. Keys stay on this machine.";
-  } else {
-    providerKeyHint.textContent = "Keys are stored locally, never in settings.";
-  }
-}
-
-function selectProvider(id) {
-  selectedProviderId = id;
-  providerModel.dataset.provider = "";
-  hideProviderError();
-  renderProviderList();
-  revealSelectedProvider();
-  if (!providerModal.hidden) {
-    providerModel.focus();
-  }
-}
-
-function revealSelectedProvider() {
-  const selected = providerList.querySelector('[aria-pressed="true"]');
-  selected?.scrollIntoView({ block: "nearest" });
-}
-
-function renderProviderList() {
-  providerList.textContent = "";
-  if (providerStatuses.length === 0) {
-    const note = element("p", "provider-status", "No providers reported yet.");
-    providerList.appendChild(note);
-    updateProviderDetail();
-    return;
-  }
-
-  for (const provider of providerStatuses) {
-    const item = document.createElement("button");
-    item.type = "button";
-    item.className = "provider-item";
-    item.setAttribute("aria-pressed", provider.id === selectedProviderId ? "true" : "false");
-    item.append(
-      element("span", "provider-item-name", provider.name),
-      element("span", "provider-item-id", provider.id),
-    );
-    const flags = document.createElement("span");
-    flags.className = "provider-flags";
-    flags.append(...providerFlags(provider));
-    item.appendChild(flags);
-    item.addEventListener("click", () => selectProvider(provider.id));
-    providerList.appendChild(item);
-  }
-
-  if (!providerStatuses.some((provider) => provider.id === selectedProviderId)) {
-    const current =
-      providerStatuses.find((provider) => provider.current) ?? providerStatuses[0];
-    selectedProviderId = current?.id ?? "";
-    providerModel.dataset.provider = "";
-  }
-  updateProviderDetail();
-}
-
-function showProviderError(message) {
-  providerError.textContent = message;
-  providerError.hidden = false;
-}
-
-function hideProviderError() {
-  providerError.hidden = true;
-  providerError.textContent = "";
-}
-
-function openProviders() {
-  providerModal.hidden = false;
-  hideProviderError();
-  providerKey.value = "";
-  providerKeyRequest = false;
-  if (providerStatuses.length === 0) send({ type: "providers" });
-  if (selectedProviderId.length === 0) {
-    const current =
-      providerStatuses.find((provider) => provider.id === currentProvider) ??
-      providerStatuses.find((provider) => provider.current) ??
-      providerStatuses[0];
-    selectedProviderId = current?.id ?? "";
-    providerModel.dataset.provider = "";
-  }
-  renderProviderList();
-  revealSelectedProvider();
-  if (selectedProviderId.length > 0) {
-    providerModel.focus();
-  }
-}
-
-function closeProviders() {
-  providerModal.hidden = true;
-  providerKey.value = "";
-  providerKeyRequest = false;
-  hideProviderError();
-}
-
-function showProviderAddError(message) {
-  providerAddError.textContent = message;
-  providerAddError.hidden = false;
-}
-
-function hideProviderAddError() {
-  providerAddError.hidden = true;
-  providerAddError.textContent = "";
-}
-
-function openAddProvider() {
-  providerModal.hidden = true;
-  providerAddModal.hidden = false;
-  providerAddForm.reset();
-  providerAddKey.disabled = false;
-  hideProviderAddError();
-  providerAddId.focus();
-}
-
-function closeAddProvider(reopen = true) {
-  providerAddModal.hidden = true;
-  providerAddKey.value = "";
-  hideProviderAddError();
-  if (reopen) openProviders();
-}
-
-function submitAddProvider() {
-  const id = providerAddId.value.trim().toLowerCase();
-  const name = providerAddName.value.trim();
-  const kind = providerAddKind.value === "anthropic" ? "anthropic" : "openai-compatible";
-  const baseUrl = providerAddUrl.value.trim();
-  const models = [
-    ...new Set(
-      providerAddModels.value
-        .split(/[\n,]/)
-        .map((model) => model.trim())
-        .filter((model) => model.length > 0),
-    ),
-  ];
-  const defaultModel = providerAddDefault.value.trim() || models[0] || "";
-  const apiKeyEnv = providerAddEnv.value.trim();
-  const key = providerAddKey.value.trim();
-
-  if (!/^[a-z0-9][a-z0-9-_]*$/.test(id)) {
-    showProviderAddError(
-      "Provider ID must start with a letter or digit and use letters, digits, dashes, or underscores.",
-    );
-    return;
-  }
-  if (baseUrl.length === 0) {
-    showProviderAddError("Base URL is required.");
-    return;
-  }
-  try {
-    const parsed = new URL(baseUrl);
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-      showProviderAddError("Base URL must use http or https.");
-      return;
-    }
-  } catch {
-    showProviderAddError("Base URL must be a valid URL.");
-    return;
-  }
-  if (models.length === 0) {
-    showProviderAddError("Add at least one model.");
-    return;
-  }
-  if (socket === null || socket.readyState !== WebSocket.OPEN) {
-    showProviderAddError("Not connected to KeyCode.");
-    return;
-  }
-
-  hideProviderAddError();
-  providerAddKey.value = "";
-  pendingProviderAdd = id;
-  providerAddModal.hidden = true;
-  providerModal.hidden = false;
-  providerStatus.textContent = "Adding provider...";
-  hideProviderError();
-  send({
-    type: "provider_add",
-    provider: id,
-    config: {
-      kind,
-      displayName: name.length > 0 ? name : id,
-      baseUrl,
-      models,
-      defaultModel,
-      apiKeyEnv: apiKeyEnv.length > 0 ? apiKeyEnv : null,
-      free: providerAddFree.checked,
-      local: providerAddLocal.checked,
-    },
-    ...(key.length > 0 ? { key } : {}),
-  });
-}
-
-providerAdd.addEventListener("click", openAddProvider);
-providerAddCancel.addEventListener("click", () => closeAddProvider(true));
-providerAddForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  submitAddProvider();
-});
-providerAddModal.addEventListener("click", (event) => {
-  if (event.target === providerAddModal) closeAddProvider(true);
-});
-providerAddLocal.addEventListener("change", () => {
-  providerAddKey.disabled = providerAddLocal.checked;
-  if (providerAddLocal.checked) providerAddKey.value = "";
-});
-
 function openSessionForm(action, session) {
   pendingSessionAction = { action, id: session.id };
   sessionFormTitle.textContent = action === "fork" ? "Fork session" : "Rename session";
@@ -1153,6 +789,7 @@ function handleMessage(message) {
       break;
     case "busy":
       applyBusy(message.busy === true);
+      if (!settingsModal.hidden) renderSettings();
       break;
     case "context":
       renderContext(message.context ?? null);
@@ -1163,29 +800,9 @@ function handleMessage(message) {
       break;
     case "providers": {
       const next = Array.isArray(message.providers) ? message.providers : [];
-      providerKeyRequest = false;
       if (next.length === 0 && providerStatuses.length > 0) break;
       providerStatuses = next;
-      if (
-        pendingProviderAdd.length > 0 &&
-        providerStatuses.some((provider) => provider.id === pendingProviderAdd)
-      ) {
-        selectedProviderId = pendingProviderAdd;
-        pendingProviderAdd = "";
-        providerModel.dataset.provider = "";
-      }
-      if (!providerModal.hidden) {
-        if (!providerStatuses.some((provider) => provider.id === selectedProviderId)) {
-          const target =
-            providerStatuses.find((provider) => provider.current) ?? providerStatuses[0];
-          if (target !== undefined) {
-            selectedProviderId = target.id;
-            providerModel.dataset.provider = "";
-          }
-        }
-        renderProviderList();
-        revealSelectedProvider();
-      }
+      if (!settingsModal.hidden) renderModels();
       break;
     }
     case "model_changed":
@@ -1216,15 +833,6 @@ function handleMessage(message) {
       if (!artifactCreateModal.hidden) {
         showArtifactCreateError(message.message ?? "Could not create the artifact.");
         break;
-      }
-      if (!providerAddModal.hidden) {
-        showProviderAddError(message.message ?? "Something went wrong.");
-      }
-      if (!providerModal.hidden) {
-        providerKeyRequest = false;
-        pendingProviderAdd = "";
-        showProviderError(message.message ?? "Something went wrong.");
-        updateProviderDetail();
       }
       if (!settingsModal.hidden) {
         showSettingsError(message.message ?? "Something went wrong.");
@@ -1347,91 +955,11 @@ newSessionButton.addEventListener("click", () => {
   }
 });
 
-
-providerModal.addEventListener("click", (event) => {
-  if (event.target === providerModal) closeProviders();
-});
-
-providerRefresh.addEventListener("click", () => {
-  providerKeyRequest = false;
-  providerStatus.textContent = "Refreshing providers...";
-  send({ type: "providers" });
-});
-
-providerModel.addEventListener("change", () => {
-  providerSwitch.disabled = providerModel.value.trim().length === 0;
-});
-
-providerKey.addEventListener("keydown", (event) => {
-  if (event.key === "Enter") {
-    event.preventDefault();
-    providerKeySave.click();
-  }
-});
-
-providerKeySave.addEventListener("click", () => {
-  const provider = selectedProvider();
-  if (provider === null) return;
-  const key = providerKey.value.trim();
-  if (key.length === 0) {
-    showProviderError("Enter an API key first.");
-    return;
-  }
-  if (socket === null || socket.readyState !== WebSocket.OPEN) {
-    showProviderError("Not connected to KeyCode.");
-    return;
-  }
-  providerKey.value = "";
-  providerKeyRequest = true;
-  hideProviderError();
-  updateProviderDetail();
-  send({ type: "provider_key", provider: provider.id, key });
-});
-
-providerKeyRemove.addEventListener("click", () => {
-  const provider = selectedProvider();
-  if (provider === null || provider.source !== "keychain") return;
-  if (socket === null || socket.readyState !== WebSocket.OPEN) {
-    showProviderError("Not connected to KeyCode.");
-    return;
-  }
-  providerKeyRequest = true;
-  hideProviderError();
-  updateProviderDetail();
-  send({ type: "provider_remove", provider: provider.id });
-});
-
-providerSwitch.addEventListener("click", () => {
-  const provider = selectedProvider();
-  const model = providerModel.value.trim();
-  if (provider === null || model.length === 0) return;
-  if (provider.local !== true && provider.configured !== true) {
-    showProviderError("Add an API key before switching to this provider.");
-    return;
-  }
-  if (socket === null || socket.readyState !== WebSocket.OPEN) {
-    showProviderError("Not connected to KeyCode.");
-    return;
-  }
-  providerModal.hidden = true;
-  setStatus("switching", "busy");
-  send({ type: "model", provider: provider.id, model });
-});
-
 window.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && !settingsModal.hidden) {
     event.preventDefault();
     closeSettings();
     return;
-  }
-  if (event.key === "Escape" && !providerAddModal.hidden) {
-    event.preventDefault();
-    closeAddProvider(true);
-    return;
-  }
-  if (event.key === "Escape" && !providerModal.hidden) {
-    event.preventDefault();
-    closeProviders();
   }
 });
 

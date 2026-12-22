@@ -1,0 +1,127 @@
+[
+  {
+    "id": "gemini",
+    "displayName": "Google Gemini (free tier)",
+    "kind": "openai-compatible",
+    "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+    "apiKeyEnv": "GEMINI_API_KEY",
+    "defaultModel": "gemini-2.5-flash",
+    "models": [
+      "gemini-2.5-flash",
+      "gemini-2.5-pro"
+    ],
+    "local": false
+  },
+  {
+    "id": "groq",
+    "displayName": "Groq (free tier)",
+    "kind": "openai-compatible",
+    "baseUrl": "https://api.groq.com/openai/v1",
+    "apiKeyEnv": "GROQ_API_KEY",
+    "defaultModel": "llama-3.3-70b-versatile",
+    "models": [
+      "llama-3.3-70b-versatile",
+      "openai/gpt-oss-120b"
+    ],
+    "local": false
+  },
+  {
+    "id": "openrouter",
+    "displayName": "OpenRouter (free models)",
+    "kind": "openai-compatible",
+    "baseUrl": "https://openrouter.ai/api/v1",
+    "apiKeyEnv": "OPENROUTER_API_KEY",
+    "defaultModel": "qwen/qwen3-coder:free",
+    "models": [
+      "qwen/qwen3-coder:free",
+      "deepseek/deepseek-r1:free"
+    ],
+    "local": false
+  },
+  {
+    "id": "cerebras",
+    "displayName": "Cerebras (free tier)",
+    "kind": "openai-compatible",
+    "baseUrl": "https://api.cerebras.ai/v1",
+    "apiKeyEnv": "CEREBRAS_API_KEY",
+    "defaultModel": "llama-3.3-70b",
+    "models": [
+      "llama-3.3-70b",
+      "qwen-3-32b"
+    ],
+    "local": false
+  },
+  {
+    "id": "mistral",
+    "displayName": "Mistral (free tier)",
+    "kind": "openai-compatible",
+    "baseUrl": "https://api.mistral.ai/v1",
+    "apiKeyEnv": "MISTRAL_API_KEY",
+    "defaultModel": "mistral-small-latest",
+    "models": [
+      "mistral-small-latest",
+      "codestral-latest"
+    ],
+    "local": false
+  },
+  {
+    "id": "github",
+    "displayName": "GitHub Models",
+    "kind": "openai-compatible",
+    "baseUrl": "https://models.github.ai/inference",
+    "apiKeyEnv": "GITHUB_TOKEN",
+    "defaultModel": "openai/gpt-4o-mini",
+    "models": [
+      "openai/gpt-4o-mini",
+      "openai/gpt-4.1"
+    ],
+    "local": false
+  },
+  {
+    "id": "ollama",
+    "displayName": "Ollama (local)",
+    "kind": "openai-compatible",
+    "baseUrl": "http://127.0.0.1:11434/v1",
+    "apiKeyEnv": null,
+    "defaultModel": "gemma4:e2b",
+    "models": [
+      "gemma4:e2b",
+      "qwen3-coder",
+      "llama3.1"
+    ],
+    "local": true
+  },
+  {
+    "id": "lmstudio",
+    "displayName": "LM Studio (local)",
+    "kind": "openai-compatible",
+    "baseUrl": "http://127.0.0.1:1234/v1",
+    "apiKeyEnv": null,
+    "defaultModel": "local-model",
+    "models": [],
+    "local": true
+  },
+  {
+    "id": "llamacpp",
+    "displayName": "llama.cpp (local)",
+    "kind": "openai-compatible",
+    "baseUrl": "http://127.0.0.1:8080/v1",
+    "apiKeyEnv": null,
+    "defaultModel": "local-model",
+    "models": [],
+    "local": true
+  },
+  {
+    "id": "anthropic",
+    "displayName": "Anthropic (optional, paid)",
+    "kind": "anthropic",
+    "baseUrl": "https://api.anthropic.com",
+    "apiKeyEnv": "ANTHROPIC_API_KEY",
+    "defaultModel": "claude-sonnet-4-5",
+    "models": [
+      "claude-sonnet-4-5",
+      "claude-haiku-4-5"
+    ],
+    "local": false
+  }
+]

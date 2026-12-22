@@ -25,8 +25,10 @@ behavior claims came from. `AGENTS.md` defines process and safety rules.
 
 ## 2. Scope
 
-`KeyCode` is a terminal coding agent with:
+`KeyCode` is a desktop coding agent with:
 
+- a native window (`desktop/`) for chat, approvals, sessions, and providers; it
+  runs the agent in the background and is the only provider manager;
 - an interactive TUI and a headless mode;
 - a provider-neutral model layer with free and local presets;
 - file, search, shell, web, notebook, task, question, subagent, MCP, LSP, and
@@ -462,7 +464,7 @@ The `Part` column is the build-plan part.
 
 | ID | Feature | Requirement | Acceptance test (exactly one) | Part |
 |---|---|---|---|---|
-| P1 | Provider contract and registry | A single `Provider` contract and registry resolve providers by ID from config; unknown IDs produce `PROVIDER_NOT_FOUND`. | T-P1: Register two fake providers, resolve each, assert capabilities, and assert the unknown-ID error. | 1 |
+| P1 | Provider contract and registry | A single `Provider` contract and registry resolve providers by ID from config; unknown IDs produce `PROVIDER_NOT_FOUND`. `model` applies to the configured `provider`; any other provider uses its own `defaultModel`. | T-P1: Register two fake providers, resolve each, assert capabilities, and assert the unknown-ID error. | 1 |
 | P2 | Anthropic adapter | The adapter supports Messages API streaming, tool_use and tool_result, thinking blocks, prompt caching headers, API key and OAuth. | T-P2: A mock HTTP server asserts the request shape and streams a tool call; the adapter emits normalized events. | 1 |
 | P3 | OpenAI-compatible adapter | The adapter supports `/chat/completions` streaming, tools, tool_calls, images, and JSON mode with configurable headers. | T-P3: A mock server asserts the request and streams a tool call; the adapter normalizes text, tool call, usage, and done. | 1 |
 | P4 | Free hosted presets | Built-in presets for Gemini, Groq, OpenRouter, Cerebras, Mistral, and GitHub Models resolve base URL, key env, default model, and headers without network access. | T-P4: Table-driven resolution of all six presets; assert each field and that no request is made. | 1 |
@@ -547,7 +549,7 @@ The `Part` column is the build-plan part.
 | I2 | GitHub Actions | The integration provides a workflow template, `@claude` mention handling, PR and issue context, least-privilege token guidance, and comment posting. | T-I2: A fixture pull_request event produces a prompt with the diff and a mock API comment payload. | 3 |
 | I3 | IDE bridge | A local WebSocket server with a discovery file sends selection and diagnostics context and requests diff views. | T-I3: A fake IDE client connects, sends a selection, and receives a diff request; the prompt contains the selection. | 3 |
 | I4 | Browser automation | The `Browser` tool uses a built-in Playwright driver with installed Chrome or a configured driver module for navigate, click, type, screenshot, and DOM read, with a per-origin permission and domain allowlist; driver settings require a trusted workspace. | T-I4: A local fixture page changes after a click; assert the DOM change, screenshot artifact, and denied origin; assert a driver module from settings is exposed through the agent; assert built-in browser settings expose the tool. | 3 |
-| I5 | Remote Control | A local web UI over HTTP and WebSocket uses a pairing token or QR code, mirrors the session, supports approve, answer questions, and stop, and keeps busy state synchronized. The VS Code extension forwards the active file and selection over the authenticated loopback endpoint; context is shown above the composer and prepended to prompts. | T-I5: A client with the token sends a prompt and receives the streamed reply; a wrong token is rejected; the server binds to loopback by default; editor context appears in the prompt and can be detached; an `AskUserQuestion` request is delivered and answered. | 3 |
+| I5 | Remote Control | A local web UI over HTTP and WebSocket uses a pairing token or QR code, mirrors the session, supports approve, answer questions, and stop, and keeps busy state synchronized. The VS Code extension forwards the active file and selection over the authenticated loopback endpoint; context is shown above the composer and prepended to prompts. The desktop window uses the same connection and starts it with `--exit-with-stdin`, so the agent stops when the window does. | T-I5: A client with the token sends a prompt and receives the streamed reply; a wrong token is rejected; the server binds to loopback by default; editor context appears in the prompt and can be detached; an `AskUserQuestion` request is delivered and answered. | 3 |
 | I6 | Cloud and self-hosted sessions | A Docker runner uploads and downloads session state, configures the environment, and supports teleport between local and remote. | T-I6: A fake runner creates a session, teleports it back, and the local session contains the remote history. | 3 |
 | I7 | Background sessions | `--bg`, `agents`, `attach`, `logs`, `stop`, `rm`, and `respawn` work with a daemon, persistence, and crash recovery. | T-I7: Start a background session, list it, read logs, stop it, and resume it after a simulated crash. | 3 |
 | I8 | Worktrees and tmux | `--worktree [name]`, git worktree create and remove, tmux or iTerm2 panes, and an uncommitted-changes guard are supported. | T-I8: In a temp git repo, create a worktree, run a session, exit, and assert the cleanup prompt and worktree state. | 3 |

@@ -1,0 +1,22 @@
+[package]
+name = "keycode-desktop"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "Apache-2.0"
+publish = false
+
+[[bin]]
+name = "KeyCode"
+path = "src/main.rs"
+
+[dependencies]
+dirs = "7"
+eframe = { version = "0.38.1", default-features = false, features = ["accesskit", "default_fonts", "glow", "wayland", "x11"] }
+rfd = "0.18"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+tungstenite = "0.30"
+
+[dev-dependencies]
+egui_kittest = { version = "0.38", features = ["eframe"] }

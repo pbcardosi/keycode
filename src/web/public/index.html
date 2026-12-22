@@ -104,139 +104,6 @@
       </div>
     </div>
 
-    <div class="modal" id="provider-modal" hidden>
-      <div
-        class="dialog provider-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="provider-title"
-      >
-        <div class="dialog-head">
-          <h2 id="provider-title">Providers</h2>
-          <div class="dialog-head-actions">
-            <button type="button" id="provider-add" class="ghost">Add provider</button>
-            <button type="button" id="provider-refresh" class="ghost">Refresh</button>
-            <button type="button" id="provider-close" class="ghost">Close</button>
-          </div>
-        </div>
-        <div class="provider-layout">
-          <div class="provider-list" id="provider-list" aria-label="Providers"></div>
-          <div class="provider-detail">
-            <div class="provider-head">
-              <div>
-                <h3 id="provider-name">Provider</h3>
-                <p class="provider-id" id="provider-id"></p>
-              </div>
-              <span class="provider-badge" id="provider-badge"></span>
-            </div>
-            <p class="provider-status" id="provider-status"></p>
-            <div class="model-slot">
-              <label class="field">
-                <span>Model</span>
-                <select id="provider-model"></select>
-              </label>
-              <p class="hint" id="provider-model-hint">Pick a model from this provider.</p>
-              <button type="button" id="provider-switch">Use model</button>
-            </div>
-            <div class="key-slot">
-              <div class="key-panel" id="key-panel">
-                <label class="field">
-                  <span>API key</span>
-                  <input
-                    id="provider-key"
-                    type="password"
-                    autocomplete="off"
-                    spellcheck="false"
-                    placeholder="Paste a new key"
-                  />
-                </label>
-                <p class="hint" id="provider-key-hint"></p>
-                <div class="key-actions">
-                  <button type="button" id="provider-key-save">Save key</button>
-                  <button type="button" id="provider-key-remove" class="ghost">
-                    Remove saved key
-                  </button>
-                </div>
-              </div>
-              <p class="provider-error" id="provider-error" role="alert" hidden></p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="modal" id="provider-add-modal" hidden>
-      <form class="dialog provider-add" id="provider-add-form">
-        <div class="dialog-head">
-          <h2>Add provider</h2>
-          <button type="button" id="provider-add-cancel" class="ghost">Cancel</button>
-        </div>
-        <div class="provider-add-grid">
-          <label class="field">
-            <span>Provider ID</span>
-            <input id="provider-add-id" autocomplete="off" spellcheck="false" placeholder="my-provider" />
-          </label>
-          <label class="field">
-            <span>Name</span>
-            <input id="provider-add-name" autocomplete="off" spellcheck="false" placeholder="My provider" />
-          </label>
-          <label class="field">
-            <span>API type</span>
-            <select id="provider-add-kind">
-              <option value="openai-compatible">OpenAI-compatible</option>
-              <option value="anthropic">Anthropic</option>
-            </select>
-          </label>
-          <label class="field">
-            <span>Base URL</span>
-            <input
-              id="provider-add-url"
-              autocomplete="off"
-              spellcheck="false"
-              placeholder="https://api.example.com/v1"
-            />
-          </label>
-        </div>
-        <label class="field">
-          <span>Models</span>
-          <textarea
-            id="provider-add-models"
-            rows="3"
-            spellcheck="false"
-            placeholder="model-a, model-b"
-          ></textarea>
-        </label>
-        <div class="provider-add-grid">
-          <label class="field">
-            <span>Default model</span>
-            <input id="provider-add-default" autocomplete="off" spellcheck="false" placeholder="model-a" />
-          </label>
-          <label class="field">
-            <span>API key env var</span>
-            <input id="provider-add-env" autocomplete="off" spellcheck="false" placeholder="MY_PROVIDER_API_KEY" />
-          </label>
-        </div>
-        <label class="field">
-          <span>API key</span>
-          <input
-            id="provider-add-key"
-            type="password"
-            autocomplete="off"
-            spellcheck="false"
-            placeholder="Optional; stored locally"
-          />
-        </label>
-        <div class="provider-add-checks">
-          <label><input id="provider-add-local" type="checkbox" /> Local provider</label>
-          <label><input id="provider-add-free" type="checkbox" checked /> Free provider</label>
-        </div>
-        <p class="provider-error" id="provider-add-error" role="alert" hidden></p>
-        <div class="choices">
-          <button type="submit">Add provider</button>
-        </div>
-      </form>
-    </div>
-
     <div class="modal" id="settings-modal" hidden>
       <div
         class="dialog settings-dialog"
@@ -251,10 +118,11 @@
         <div class="settings-body">
           <section class="settings-section">
             <h3>Model</h3>
-            <p class="settings-value" id="settings-model">-</p>
-            <button type="button" id="settings-manage-providers" class="secondary">
-              Manage providers
-            </button>
+            <label class="field">
+              <span>Model</span>
+              <select id="settings-model"></select>
+            </label>
+            <p class="hint">Add providers and keys in the KeyCode window.</p>
           </section>
 
           <section class="settings-section">

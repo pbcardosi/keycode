@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { PRESETS, FREE_PRESET_IDS } from "../../dist/providers/presets.js";
 
@@ -40,5 +41,16 @@ describe("T-P4: free hosted presets resolve offline", () => {
 
   it("flags free presets in FREE_PRESET_IDS", () => {
     for (const id of [...HOSTED, ...LOCAL]) expect(FREE_PRESET_IDS).toContain(id);
+  });
+
+  it("matches the list the desktop window ships with", () => {
+    const shipped = JSON.parse(readFileSync("desktop/presets.json", "utf8")) as unknown;
+    const current = Object.values(PRESETS).map(
+      ({ id, displayName, kind, baseUrl, apiKeyEnv, defaultModel, models, local }) => ({
+        id, displayName, kind, baseUrl, apiKeyEnv, defaultModel, models, local,
+      }),
+    );
+    // Out of date? Run: npm run build && node scripts/desktop-presets.mjs
+    expect(shipped).toEqual(current);
   });
 });

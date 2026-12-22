@@ -303,10 +303,16 @@ export async function createAgentSetup(options: AgentSetupOptions): Promise<Agen
   );
 
   const preset = getPreset(providerId);
+  // settings.model belongs to settings.provider; another provider would reject it.
+  const settingsModel =
+    settings.provider === undefined || canonicalProviderId(settings.provider) === providerId
+      ? settings.model
+      : undefined;
   const model =
     options.model ??
     existing?.header.model ??
-    settings.model ??
+    settingsModel ??
+    settings.providers?.[providerId]?.defaultModel ??
     preset?.defaultModel ??
     (providerId === "fake" ? "fake-model" : undefined);
   if (!model) throw new KeycodeError("CONFIG_INVALID", `No model configured for provider ${providerId}`);

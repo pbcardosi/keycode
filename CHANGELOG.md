@@ -8,6 +8,9 @@ semantic versioning.
 
 ### Added
 
+- KeyCode is a desktop app: a native window (`desktop/`) with chat, approvals,
+  sessions, and a **Providers** form. Run it with `npm run desktop`.
+- `keycode remote --exit-with-stdin` stops the agent when its parent goes away.
 - Artifacts panel gains an **Add artifact** form (name plus HTML), deletion for
   stored artifacts, and an automatic, removable example artifact when the panel
   opens empty. The CLI gains `keycode artifacts remove <id>`.
@@ -21,11 +24,13 @@ semantic versioning.
 
 ### Changed
 
-- The topbar no longer has a Providers button; provider management opens from
-  Settings → **Manage providers**.
+- `model` in settings applies only to the configured `provider`. Other providers
+  use their own `defaultModel`.
 
 ### Removed
 
+- The provider manager in `keycode remote`. The desktop window's Providers form
+  replaces it; the browser page can still switch models.
 - The live dashboard view and its Settings controls from `keycode remote`. The
   chat view is the only view again; provider management, custom providers,
   Settings, and the composer session metadata are unchanged.

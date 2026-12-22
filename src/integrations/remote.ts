@@ -127,19 +127,6 @@ export interface RemoteHandler {
   providerStatuses?:
     | (() => Promise<RemoteProviderStatus[]> | RemoteProviderStatus[])
     | undefined;
-  setProviderKey?:
-    | ((provider: string, key: string) => Promise<RemoteProviderStatus[]> | RemoteProviderStatus[])
-    | undefined;
-  removeProviderKey?:
-    | ((provider: string) => Promise<RemoteProviderStatus[]> | RemoteProviderStatus[])
-    | undefined;
-  addProvider?:
-    | ((
-        provider: string,
-        config: Record<string, unknown>,
-        key?: string | undefined,
-      ) => Promise<RemoteProviderStatus[]> | RemoteProviderStatus[])
-    | undefined;
 }
 
 export interface RemoteServerOptions {
@@ -531,13 +518,11 @@ export async function startRemoteControl(options: RemoteServerOptions): Promise<
         provider?: string;
         model?: string;
         mode?: string;
-        key?: string;
         choice?: string;
         selection?: unknown;
         answers?: unknown;
         cancelled?: boolean;
         accept?: boolean;
-        config?: unknown;
         html?: string;
       };
       try {
@@ -856,96 +841,6 @@ export async function startRemoteControl(options: RemoteServerOptions): Promise<
 
       if (message.type === "providers") {
         void sendProviders(connection);
-        return;
-      }
-
-      if (
-        message.type === "provider_key" &&
-        typeof message.provider === "string" &&
-        typeof message.key === "string"
-      ) {
-        if (options.handler.setProviderKey === undefined) {
-          connection.send(
-            JSON.stringify({ type: "error", message: "provider keys are not available" }),
-          );
-          return;
-        }
-        void (async () => {
-          try {
-            const next = await options.handler.setProviderKey?.(message.provider ?? "", message.key ?? "");
-            if (next !== undefined) broadcast({ type: "providers", providers: next });
-            else broadcast({ type: "providers", providers: await providerStatuses() });
-          } catch (error) {
-            connection.send(
-              JSON.stringify({
-                type: "error",
-                message: (error as Error).message || "saving the provider key failed",
-              }),
-            );
-          }
-        })();
-        return;
-      }
-
-      if (message.type === "provider_remove" && typeof message.provider === "string") {
-        if (options.handler.removeProviderKey === undefined) {
-          connection.send(
-            JSON.stringify({ type: "error", message: "provider keys are not available" }),
-          );
-          return;
-        }
-        void (async () => {
-          try {
-            const next = await options.handler.removeProviderKey?.(message.provider ?? "");
-            if (next !== undefined) broadcast({ type: "providers", providers: next });
-            else broadcast({ type: "providers", providers: await providerStatuses() });
-          } catch (error) {
-            connection.send(
-              JSON.stringify({
-                type: "error",
-                message: (error as Error).message || "removing the provider key failed",
-              }),
-            );
-          }
-        })();
-        return;
-      }
-
-      if (
-        message.type === "provider_add" &&
-        typeof message.provider === "string" &&
-        message.config !== null &&
-        typeof message.config === "object" &&
-        !Array.isArray(message.config)
-      ) {
-        if (options.handler.addProvider === undefined) {
-          connection.send(
-            JSON.stringify({ type: "error", message: "adding providers is not available" }),
-          );
-          return;
-        }
-        void (async () => {
-          try {
-            const key =
-              typeof message.key === "string" && message.key.length > 0
-                ? message.key
-                : undefined;
-            const next = await options.handler.addProvider?.(
-              message.provider ?? "",
-              message.config as Record<string, unknown>,
-              key,
-            );
-            if (next !== undefined) broadcast({ type: "providers", providers: next });
-            else broadcast({ type: "providers", providers: await providerStatuses() });
-          } catch (error) {
-            connection.send(
-              JSON.stringify({
-                type: "error",
-                message: (error as Error).message || "adding the provider failed",
-              }),
-            );
-          }
-        })();
         return;
       }
 

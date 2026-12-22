@@ -1,7 +1,9 @@
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createProvider, canonicalProviderId, availableProviderIds } from "../../dist/providers/registry.js";
 import { KeycodeError } from "../../dist/util/errors.js";
-import { makeHome } from "../helpers.js";
+import { createAgentSetup } from "../../dist/app/factory.js";
+import { makeHome, makeWorkspace, writeText } from "../helpers.js";
 
 describe("T-P1: provider contract and registry", () => {
   it("resolves two providers and rejects an unknown id", () => {
@@ -30,5 +32,23 @@ describe("T-P1: provider contract and registry", () => {
     expect(canonicalProviderId("Google")).toBe("gemini");
     expect(canonicalProviderId("lm-studio")).toBe("lmstudio");
     expect(canonicalProviderId("llama.cpp")).toBe("llamacpp");
+  });
+
+  it("gives each provider its own model", async () => {
+    const home = makeHome();
+    writeText(
+      join(home, "settings.json"),
+      JSON.stringify({
+        provider: "ollama",
+        model: "chosen",
+        providers: { lmstudio: { defaultModel: "own-model" } },
+      }),
+    );
+    const env = { ...process.env, KEYCODE_HOME: home };
+    const modelFor = async (provider?: string) =>
+      (await createAgentSetup({ cwd: makeWorkspace(), home, env, ...(provider ? { provider } : {}) })).model;
+    expect(await modelFor()).toBe("chosen");
+    expect(await modelFor("lmstudio")).toBe("own-model");
+    expect(await modelFor("llamacpp")).toBe("local-model");
   });
 });

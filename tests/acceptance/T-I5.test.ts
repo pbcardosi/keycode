@@ -1,10 +1,12 @@
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   startRemoteControl,
   type RemotePermission,
 } from "../../dist/integrations/remote.js";
-import { connectWebSocket } from "../helpers.js";
+import { connectWebSocket, makeHome, makeWorkspace } from "../helpers.js";
 
 async function nextOfType(client: Awaited<ReturnType<typeof connectWebSocket>>, type: string) {
   for (let attempt = 0; attempt < 12; attempt += 1) {
@@ -81,8 +83,6 @@ describe("T-I5: Remote Control", () => {
     const forked: Array<[string, string | undefined]> = [];
     const deleted: string[] = [];
     const models: Array<[string, string]> = [];
-    const providerKeys: Array<[string, string]> = [];
-    const removedProviderKeys: string[] = [];
     const fakeProviderStatus = {
       id: "fake",
       name: "Fake",
@@ -152,14 +152,6 @@ describe("T-I5: Remote Control", () => {
           },
         ],
         providerStatuses: () => [fakeProviderStatus],
-        setProviderKey: (provider, key) => {
-          providerKeys.push([provider, key]);
-          return [fakeProviderStatus];
-        },
-        removeProviderKey: (provider) => {
-          removedProviderKeys.push(provider);
-          return [fakeProviderStatus];
-        },
         setModel: (provider, model) => {
           models.push([provider, model]);
           return baseInfo(provider, model);
@@ -296,19 +288,9 @@ describe("T-I5: Remote Control", () => {
     expect(changed.info).toMatchObject({ provider: "fake", model: "other-model" });
     expect(models).toEqual([["fake", "other-model"]]);
 
-    client.send(JSON.stringify({ type: "provider_key", provider: "fake", key: "secret-key" }));
-    const keyed = (await nextOfType(client, "providers")) as {
-      providers: Array<{ id: string; configured: boolean }>;
-    };
-    expect(keyed.providers[0]).toMatchObject({ id: "fake", configured: true });
-    expect(providerKeys).toEqual([["fake", "secret-key"]]);
-
-    client.send(JSON.stringify({ type: "provider_remove", provider: "fake" }));
-    const unkeyed = (await nextOfType(client, "providers")) as {
-      providers: Array<{ id: string }>;
-    };
-    expect(unkeyed.providers[0]?.id).toBe("fake");
-    expect(removedProviderKeys).toEqual(["fake"]);
+    client.send(JSON.stringify({ type: "providers" }));
+    const statuses = (await nextOfType(client, "providers")) as { providers: Array<{ id: string }> };
+    expect(statuses.providers[0]?.id).toBe("fake");
 
     client.send(JSON.stringify({ type: "rename", id: "aaaaaaaa-0000-0000-0000-000000000000", name: "renamed" }));
     await nextSessionsWhere(client, (session) => session.name === "renamed");
@@ -597,5 +579,18 @@ describe("T-I5: Remote Control", () => {
 
     client.close();
     await server.close();
+  });
+
+  it("stops when the desktop window that started it goes away", async () => {
+    const child = spawn(process.execPath, [resolve("dist/cli/index.js"), "remote", "--exit-with-stdin"], {
+      cwd: makeWorkspace(),
+      env: { ...process.env, KEYCODE_HOME: makeHome(), KEYCODE_PROVIDER: "fake" },
+      stdio: ["pipe", "pipe", "ignore"],
+    });
+    const [line] = (await once(child.stdout, "data")) as [Buffer];
+    expect(line.toString()).toMatch(/^Remote Control: http:\/\/127\.0\.0\.1:\d+\/#token=/);
+    child.stdin.end();
+    const [code] = (await once(child, "exit")) as [number | null];
+    expect(code).toBe(0);
   });
 });

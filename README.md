@@ -1,6 +1,6 @@
 # KeyCode
 
-A free, local-first, bring-your-own-key coding agent for the terminal.
+A free, local-first, bring-your-own-key coding agent in a desktop window.
 
 `KeyCode` is a clean-room reimplementation of the observable workflow of Claude
 Code v2.1.322. It is not affiliated with Anthropic and does not require an
@@ -26,7 +26,29 @@ See `FEATURES.md` for the full free-key matrix.
 
 ---
 
-## Install
+## The window
+
+KeyCode is a desktop app. Open a project folder, say what you want done, and
+approve each change. **Providers** is the one place to choose a provider and
+model, save keys, and add your own endpoints. It edits
+`~/.keycode/settings.json` and `~/.keycode/credentials.json`.
+
+There is no packaged download of the window yet. To run it from source you need
+Node.js 22+ and Rust 1.95+:
+
+```bash
+npm install
+npm run build
+npm run desktop
+```
+
+The window (`desktop/`, Rust) starts the agent (`src/`, TypeScript) hidden in
+the background and talks to it over a token-protected loopback connection. The
+agent stops when the window closes.
+
+---
+
+## Install the agent on its own
 
 ```bash
 npm install -g keycode-ai
@@ -185,12 +207,8 @@ Open the printed URL. The interface supports:
 - session list, new session, resume with history, rename, fork, and delete,
 - artifact panel with versioned HTML previews rendered inside the UI, an
   Add artifact form, an automatic example artifact, and a delete action,
-- provider/model switching that keeps the current session,
-- provider manager for saving and removing API keys, with the key source and
-  fingerprint shown; local providers work without a key,
-- custom providers for future endpoints: OpenAI-compatible or Anthropic,
-  custom ID and name, model list, default model, environment variable, and
-  local/free flags,
+- model switching that keeps the current session; providers and keys are managed
+  in the KeyCode window,
 - Settings tab for permission mode, the current model, session ID, and status,
 - session metadata under the composer,
 - editor context from the VS Code extension: active file and selection shown
